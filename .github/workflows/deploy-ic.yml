@@ -1,0 +1,77 @@
+name: Publish admin frontend to ICP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'canister_ids.json'
+      - '.github/workflows/deploy-ic.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zcontact-admin-web-ic
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Validate frontend and destination
+        run: |
+          for file in public/*.js; do
+            node --input-type=module --check < "$file"
+          done
+          test "$(jq -er '."zcontact-app-admin-web".ic' canister_ids.json)" = "464na-uaaaa-aaaao-qqoua-cai"
+
+      - name: Check deployment identity
+        id: identity
+        env:
+          ICP_DEPLOY_PEM: ${{ secrets.ICP_DEPLOY_PEM }}
+        run: |
+          if [ -z "$ICP_DEPLOY_PEM" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Mainnet publish skipped: ICP_DEPLOY_PEM has not been configured." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install asset uploader
+        if: steps.identity.outputs.ready == 'true'
+        run: cargo install icx-asset --locked --version 0.29.0
+
+      - name: Publish assets
+        if: steps.identity.outputs.ready == 'true'
+        env:
+          ICP_DEPLOY_PEM: ${{ secrets.ICP_DEPLOY_PEM }}
+        run: |
+          umask 077
+          identity_file="$(mktemp)"
+          trap 'rm -f -- "$identity_file"' EXIT
+          printf '%s\n' "$ICP_DEPLOY_PEM" > "$identity_file"
+          unset ICP_DEPLOY_PEM
+          icx-asset --pem "$identity_file" sync 464na-uaaaa-aaaao-qqoua-cai public
+
+      - name: Verify published homepage
+        if: steps.identity.outputs.ready == 'true'
+        run: |
+          published="$(mktemp)"
+          trap 'rm -f -- "$published"' EXIT
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS --max-time 20 "https://464na-uaaaa-aaaao-qqoua-cai.icp0.io/?deployment=$GITHUB_SHA" -o "$published" && cmp -s public/index.html "$published"; then
+              echo "Published homepage matches the source commit." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Published homepage could not be verified." >&2
+          exit 1
