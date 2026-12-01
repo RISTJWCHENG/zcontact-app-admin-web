@@ -60,7 +60,8 @@ function format(value) {
 }
 
 function badge(value) {
-  const tone = ["Restricted", "High load", "Near limit", "In progress"].includes(value) ? "warning" :
+  const tone = ["Suspended", "Over limit", "Failed", "Offline"].includes(value) ? "danger" :
+    ["Restricted", "High load", "Near limit", "In progress", "Low cycles", "Degraded", "Queued"].includes(value) ? "warning" :
     ["Healthy", "Active", "Verified"].includes(value) ? "good" : "neutral";
   return element("span", value, "badge " + tone);
 }
@@ -252,7 +253,12 @@ function directory(key) {
     if (sort.value) {
       const [index, direction] = sort.value.split(":");
       matches.sort((left, right) => {
-        const compare = collator.compare(String(left[index]), String(right[index]));
+        const dateField = ["Joined", "Last run", "Time"].includes(fields[index]);
+        const leftDate = dateField ? Date.parse(left[index]) : NaN;
+        const rightDate = dateField ? Date.parse(right[index]) : NaN;
+        const compare = Number.isFinite(leftDate) && Number.isFinite(rightDate)
+          ? leftDate - rightDate
+          : collator.compare(String(left[index]), String(right[index]));
         return direction === "asc" ? compare : -compare;
       });
     }
