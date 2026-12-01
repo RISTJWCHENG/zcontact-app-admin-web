@@ -245,3 +245,7 @@ dialog { max-height: 85dvh; overflow-y: auto; }
 .sample-receipt, .sample-requests { display: block; margin-top: 6px; }
 .sample-receipt { text-align: right; }
 .sample-chat [hidden] { display: none; }
+
+.preset-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.preset-change-count { font-size: 13px; color: var(--muted); }
+.settings-card .preset-edited { border-inline-start: 3px solid var(--purple); padding-inline-start: 8px; }
