@@ -36,7 +36,7 @@ h2 { font-size: 17px; margin: 0; letter-spacing: -.018em; }
 p { color: var(--muted); margin: 7px 0 0; }
 .notice { margin: 15px 0; min-height: 4px; }
 .metrics, .overview-grid, .settings-grid { display: grid; gap: 15px; }
-.metrics { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); margin-bottom: 15px; }
+.metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 15px; }
 .overview-grid { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); }
 .metric, .panel { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: 0 5px 16px #232b5007; }
 .metric { color: var(--muted); }
@@ -199,13 +199,9 @@ button:disabled { opacity: .5; cursor: default; }
 }
 
 /* Align dashboard navigation, metrics, and chart controls. */
-.topbar { padding-inline: max(clamp(16px, 4vw, 52px), calc((100% - 1436px) / 2)); }
 .top-actions #search { min-height: 40px; }
 .top-actions #reset { border-radius: 7px; padding-inline: 8px; }
 .top-actions #reset:hover { background: #f0eef9; color: var(--purple); }
-.metrics .metric { padding: 16px 19px; }
-.metric strong { margin: 4px 0 5px; }
-.metric small { display: inline-block; margin-top: 2px; }
 .chart-heading select { min-height: 38px; }
 .traffic-plot { background: repeating-linear-gradient(to top, #e1e2ee 0 1px, transparent 1px 27.5px) left top / 100% 110px no-repeat; }
 .traffic-bars { background: none; }
@@ -222,4 +218,11 @@ button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 470px) {
   .chart-heading { flex-wrap: wrap; }
   .top-actions { gap: 7px; }
+}
+
+@media (max-width: 1000px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 340px) {
+  .metrics { grid-template-columns: minmax(0, 1fr); }
 }
