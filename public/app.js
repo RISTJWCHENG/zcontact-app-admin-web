@@ -36,13 +36,13 @@ function refreshIncidents() {
       const reported = detail.since ?? (key === "archives" ? row[3] : "Dec 1, 2026 · 11:00 UTC");
       incidentSources.set(labels[key] + "/" + title, { key, row, detail });
       const handling = incidentHandling.get(labels[key] + "/" + title);
-      incidentRows.push([title, labels[key], severity, status, reported, handling?.status ?? "Unassigned"]);
+      incidentRows.push([title, labels[key], severity, status, reported, handling?.status ?? "Unassigned", handling?.owner ?? "—", handling?.updatedAt ?? "—"]);
     }
   }
   incidentRows.sort((left, right) => Number(right[2] === "Critical") - Number(left[2] === "Critical"));
   state.tables.incidents = {
     description: "Investigate simulated infrastructure and storage alerts by severity.",
-    fields: ["Resource", "Area", "Severity", "Status", "First observed", "Handling"],
+    fields: ["Resource", "Area", "Severity", "Status", "First observed", "Handling", "Owner", "Last updated (UTC)"],
     rows: incidentRows
   };
 }
@@ -143,7 +143,9 @@ function manageIncident(body, row) {
     const summary = action.selectedOptions[0].textContent;
     const message = note.value.trim();
     if (!message) return;
-    incidentHandling.set(identity, { status: action.value, notes: [...current.notes, summary + " · " + message] });
+    const timestamp = new Date().toISOString();
+    const owner = summary === "Claim incident" || summary === "Reopen incident" ? "demo-admin" : current.owner;
+    incidentHandling.set(identity, { status: action.value, owner, updatedAt: timestamp, notes: [...current.notes, timestamp + " · demo-admin · " + summary + " · " + message] });
     audit(summary, row[0], message);
     refreshIncidents();
     render("Demo incident updated.");
@@ -477,12 +479,17 @@ function directory(key, params) {
     sort.add(new Option(field + " ↑", index + ":asc"));
     sort.add(new Option(field + " ↓", index + ":desc"));
   }
+  const ownerFilter = element("select");
   const handling = element("select");
   if (key === "incidents") {
     handling.setAttribute("aria-label", "Filter by handling");
     handling.add(new Option("All handling states", ""));
     for (const value of ["Unassigned", "In progress", "Resolved"]) handling.add(new Option(value, value));
-    controls.append(handling);
+    ownerFilter.setAttribute("aria-label", "Filter by owner");
+    ownerFilter.add(new Option("All owners", ""));
+    ownerFilter.add(new Option("Assigned to me", "demo-admin"));
+    ownerFilter.add(new Option("No owner", "—"));
+    controls.append(handling, ownerFilter);
   }
   controls.append(sort);
   toolbar.append(controls);
@@ -516,6 +523,7 @@ function directory(key, params) {
     const matches = rows.filter(row =>
       (!status.value || row[statusIndex] === status.value) &&
       (!handling.value || row[5] === handling.value) &&
+      (!ownerFilter.value || row[6] === ownerFilter.value) &&
       (
         relatedField >= 0
           ? String(row[relatedField]).toLowerCase() === query
@@ -557,6 +565,7 @@ function directory(key, params) {
   status.addEventListener("change", resetPage);
   sort.addEventListener("change", resetPage);
   handling.addEventListener("change", resetPage);
+  ownerFilter.addEventListener("change", resetPage);
   size.addEventListener("change", () => { pageSize = Number(size.value); resetPage(); });
   jump.addEventListener("submit", event => {
     event.preventDefault();
