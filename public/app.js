@@ -247,9 +247,17 @@ function directory(key) {
   const previous = element("button", "Previous", "secondary");
   const next = element("button", "Next", "secondary");
   const pageNumber = element("span");
-  footer.append(previous, pageNumber, next);
+  const size = element("select");
+  size.setAttribute("aria-label", "Rows per page");
+  for (const option of [10, 25, 50, 100]) size.add(new Option(option + " rows", option));
+  const jump = element("form", undefined, "page-jump");
+  const destination = element("input");
+  Object.assign(destination, { type: "number", min: "1", step: "1", required: true, placeholder: "Page" });
+  destination.setAttribute("aria-label", "Go to page");
+  jump.append(destination, element("button", "Go", "secondary"));
+  footer.append(size, previous, pageNumber, next, jump);
   let page = 1;
-  const pageSize = 10;
+  let pageSize = 10;
   const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
   function filter() {
     const query = search.value.trim().toLowerCase();
@@ -271,9 +279,11 @@ function directory(key) {
     }
     const total = Math.max(1, Math.ceil(matches.length / pageSize));
     page = Math.min(page, total);
-    count.textContent = matches.length + (matches.length === 1 ? " record" : " records");
+    count.textContent = format(matches.length) + (matches.length === 1 ? " record" : " records");
     results.replaceChildren(tableFor(key, matches.slice((page - 1) * pageSize, page * pageSize)));
-    footer.hidden = total === 1;
+    footer.hidden = matches.length === 0;
+    destination.max = String(total);
+    destination.value = "";
     pageNumber.textContent = "Page " + page + " of " + total;
     previous.disabled = page === 1;
     next.disabled = page === total;
@@ -282,6 +292,12 @@ function directory(key) {
   search.addEventListener("input", resetPage);
   status.addEventListener("change", resetPage);
   sort.addEventListener("change", resetPage);
+  size.addEventListener("change", () => { pageSize = Number(size.value); resetPage(); });
+  jump.addEventListener("submit", event => {
+    event.preventDefault();
+    page = destination.valueAsNumber;
+    filter();
+  });
   previous.addEventListener("click", () => { page--; filter(); });
   next.addEventListener("click", () => { page++; filter(); });
   filter();
