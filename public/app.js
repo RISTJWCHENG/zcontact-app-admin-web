@@ -667,7 +667,40 @@ function settings() {
     }
     grid.append(card);
   }
-  form.append(grid, element("button", "Save demo presets", "primary"));
+  const preview = element("section", undefined, "panel preset-preview");
+  preview.append(element("h2", "Chat preview"));
+  const chat = element("div", undefined, "sample-chat");
+  const header = element("div", undefined, "sample-chat-head");
+  const appName = element("strong");
+  const landing = element("small");
+  header.append(appName, landing);
+  const channel = element("h3");
+  const presence = element("small");
+  const thread = element("div", undefined, "sample-thread");
+  thread.append(element("span", "The new design is ready for review.", "sample-message"),
+    element("span", "Thanks! I’ll take a look.", "sample-message outgoing"));
+  const receipt = element("small", "Read", "sample-receipt");
+  const requests = element("small", "Message requests enabled", "sample-requests");
+  chat.append(header, channel, presence, thread, receipt, requests);
+  preview.append(chat);
+  const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+  function refreshPreview() {
+    const draft = Object.fromEntries(inputs.map(([, field, input]) => [field, input.type === "checkbox" ? input.checked : input.value]));
+    const theme = draft["Default theme"];
+    chat.classList.toggle("dark", theme === "Dark" || (theme === "System" && systemTheme.matches));
+    chat.classList.toggle("compact", draft["Message density"] === "Compact");
+    chat.style.setProperty("--chat-accent", draft["Accent color"]);
+    appName.textContent = draft["App name"].trim() || "App name";
+    landing.textContent = "Opens in " + draft["Default landing page"];
+    channel.textContent = (draft["Show channel icons"] ? "# " : "") + "design-review";
+    presence.textContent = draft["Show online status"] ? "Maya · Online" : "Maya";
+    receipt.hidden = !draft["Show read receipts"];
+    requests.hidden = !draft["Allow message requests"];
+  }
+  form.addEventListener("input", refreshPreview);
+  form.addEventListener("change", refreshPreview);
+  refreshPreview();
+  form.append(grid, element("button", "Save demo presets", "primary"), preview);
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (inputs.some(([, , input]) => input.type === "text" && !input.value.trim())) {
