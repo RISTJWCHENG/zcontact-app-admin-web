@@ -151,6 +151,11 @@ function recordDetails(key, row) {
 
 function tableFor(key, rows, details = true) {
   const wrap = element("div", undefined, "table-wrap");
+  if (details) {
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", labels[key] + " records");
+  }
   const table = element("table");
   const fields = state.tables[key].fields;
   const header = table.createTHead().insertRow();
@@ -168,7 +173,8 @@ function tableFor(key, rows, details = true) {
       else cell.textContent = format(value);
     }
     if (details) {
-      const button = element("button", "View", "text-button");
+      const button = element("button", "View", "row-action");
+      button.setAttribute("aria-label", "View " + row[0]);
       button.addEventListener("click", () => recordDetails(key, row));
       tr.insertCell().append(button);
     }
@@ -395,12 +401,13 @@ function managementForm(key) {
 }
 
 function directory(key, params) {
-  const panel = element("section", undefined, "panel");
+  const panel = element("section", undefined, "panel directory-panel");
   const toolbar = element("div", undefined, "toolbar");
   const controls = element("div", undefined, "filters");
   const search = element("input");
   Object.assign(search, { type: "search", placeholder: "Filter records…" });
   search.setAttribute("aria-label", "Filter records");
+  controls.append(search);
   const count = element("span", undefined, "count");
   count.setAttribute("aria-live", "polite");
   const { fields, rows } = state.tables[key];
@@ -422,14 +429,15 @@ function directory(key, params) {
     sort.add(new Option(field + " ↑", index + ":asc"));
     sort.add(new Option(field + " ↓", index + ":desc"));
   }
-  controls.append(search, sort);
-  toolbar.append(count, controls);
+  controls.append(sort);
+  toolbar.append(controls);
   const scope = element("div", undefined, "filter-scope");
   const scopeLabel = element("span");
   const clearScope = element("button", "Clear filter", "text-button");
   scope.append(scopeLabel, clearScope);
   const results = element("div");
   const footer = element("div", undefined, "table-footer");
+  const pager = element("div", undefined, "pager");
   const previous = element("button", "Previous", "secondary");
   const next = element("button", "Next", "secondary");
   const pageNumber = element("span");
@@ -441,7 +449,8 @@ function directory(key, params) {
   Object.assign(destination, { type: "number", min: "1", step: "1", required: true, placeholder: "Page" });
   destination.setAttribute("aria-label", "Go to page");
   jump.append(destination, element("button", "Go", "secondary"));
-  footer.append(size, previous, pageNumber, next, jump);
+  pager.append(size, previous, pageNumber, next, jump);
+  footer.append(count, pager);
   let page = 1;
   let pageSize = 10;
   const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
@@ -471,9 +480,13 @@ function directory(key, params) {
     }
     const total = Math.max(1, Math.ceil(matches.length / pageSize));
     page = Math.min(page, total);
-    count.textContent = format(matches.length) + (matches.length === 1 ? " record" : " records");
+    const first = (page - 1) * pageSize + 1;
+    const last = Math.min(page * pageSize, matches.length);
+    count.textContent = matches.length
+      ? format(first) + "–" + format(last) + " of " + format(matches.length) + " records"
+      : "0 records";
     results.replaceChildren(tableFor(key, matches.slice((page - 1) * pageSize, page * pageSize)));
-    footer.hidden = matches.length === 0;
+    pager.hidden = matches.length === 0;
     destination.max = String(total);
     destination.value = "";
     pageNumber.textContent = "Page " + page + " of " + total;
