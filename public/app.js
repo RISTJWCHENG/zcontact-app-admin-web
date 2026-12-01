@@ -3,11 +3,43 @@ import { datasets, incidentDetails, presets } from "./demo.js";
 const groups = {
   Workspace: { overview: "Overview", settings: "App Presets" },
   Directory: { users: "Users", groups: "Groups", communities: "Communities", channels: "Channels" },
-  Infrastructure: { canisters: "Canisters", shards: "Shards", archives: "Archives", quotas: "Quotas" },
+  Infrastructure: { incidents: "Operational Alerts", canisters: "Canisters", shards: "Shards", archives: "Archives", quotas: "Quotas" },
   Governance: { security: "Security & Access", bans: "Community Bans", audit: "Audit Log" }
 };
 const labels = Object.assign({}, ...Object.values(groups));
 const state = { tables: structuredClone(datasets), settings: structuredClone(presets) };
+const incidentPolicies = {
+  "Low cycles": ["Warning", "The canister is below the demo cycles threshold.", "Check cycles and recent consumption."],
+  Degraded: ["Warning", "Requests may be slower or fail intermittently.", "Check the service and its upstream dependencies."],
+  Offline: ["Critical", "This canister is unavailable in the preview scenario.", "Check service status and confirm the affected routes."],
+  Failed: ["Critical", "The archive job could not produce a verified snapshot.", "Check the source shard and audit activity."],
+  "High load": ["Warning", "Shard utilization is elevated.", "Review capacity and account distribution."],
+  "Over limit": ["Critical", "This storage scope exceeds its quota.", "Review storage usage and the configured limit."],
+  "Near limit": ["Warning", "This storage scope is approaching its quota.", "Review the latest usage before adjusting its limit."]
+};
+const incidentSources = new Map();
+const incidentRows = [];
+for (const key of ["canisters", "archives", "shards", "quotas"]) {
+  const { fields, rows } = datasets[key];
+  const statusIndex = fields.indexOf("Status");
+  for (const row of rows) {
+    const title = row[0];
+    const status = row[statusIndex];
+    const policy = incidentPolicies[status];
+    if (!policy) continue;
+    const [severity, impact, next] = policy;
+    const detail = Object.hasOwn(incidentDetails, title) ? incidentDetails[title] : { impact, next };
+    const reported = detail.since ?? (key === "archives" ? row[3] : "Dec 1, 2026 · 11:00 UTC");
+    incidentSources.set(labels[key] + "/" + title, { key, row, detail });
+    incidentRows.push([title, labels[key], severity, status, reported]);
+  }
+}
+incidentRows.sort((left, right) => Number(right[2] === "Critical") - Number(left[2] === "Critical"));
+state.tables.incidents = {
+  description: "Investigate simulated infrastructure and storage alerts by severity.",
+  fields: ["Resource", "Area", "Severity", "Status", "First observed"],
+  rows: incidentRows
+};
 const view = document.querySelector("#view");
 const notice = document.querySelector("#notice");
 const dialog = document.querySelector("#dialog");
@@ -60,8 +92,8 @@ function format(value) {
 }
 
 function badge(value) {
-  const tone = ["Suspended", "Over limit", "Failed", "Offline"].includes(value) ? "danger" :
-    ["Restricted", "High load", "Near limit", "In progress", "Low cycles", "Degraded", "Queued"].includes(value) ? "warning" :
+  const tone = ["Suspended", "Over limit", "Failed", "Offline", "Critical"].includes(value) ? "danger" :
+    ["Restricted", "High load", "Near limit", "In progress", "Low cycles", "Degraded", "Queued", "Warning"].includes(value) ? "warning" :
     ["Healthy", "Active", "Verified"].includes(value) ? "good" : "neutral";
   return element("span", value, "badge " + tone);
 }
@@ -93,13 +125,17 @@ function recordDetails(key, row) {
     });
     body.append(related);
   }
-  const incident = Object.hasOwn(incidentDetails, row[0]) ? incidentDetails[row[0]] : null;
-  if (incident && (key === "canisters" || key === "archives")) {
+  const source = key === "incidents" ? incidentSources.get(row[1] + "/" + row[0])
+    : incidentSources.get(labels[key] + "/" + row[0]);
+  if (source) {
     const section = element("section", undefined, "related");
-    section.append(element("h3", "Incident details"), element("small", incident.since),
-      element("p", incident.impact), element("p", incident.next));
-    if (key === "archives") section.append(filteredLink("shards", "View source shard", row[1], "Shard"));
-    section.append(filteredLink("audit", "View related audit activity", key === "archives" ? row[1] : row[0]));
+    const { key: sourceKey, row: sourceRow, detail: incident } = source;
+    section.append(element("h3", "Incident details"), element("p", incident.impact), element("p", incident.next));
+    if (key === "incidents") {
+      section.append(filteredLink(sourceKey, "View source record", sourceRow[0], state.tables[sourceKey].fields[0]));
+    }
+    if (sourceKey === "archives") section.append(filteredLink("shards", "View source shard", sourceRow[1], "Shard"));
+    section.append(filteredLink("audit", "View related audit activity", sourceKey === "archives" ? sourceRow[1] : sourceRow[0]));
     section.addEventListener("click", event => {
       if (event.target.closest("a")) dialog.close();
     });
@@ -123,7 +159,7 @@ function tableFor(key, rows, details = true) {
     const tr = body.insertRow();
     for (const [index, value] of row.entries()) {
       const cell = tr.insertCell();
-      if (fields[index] === "Status") cell.append(badge(value));
+      if (["Status", "Severity"].includes(fields[index])) cell.append(badge(value));
       else cell.textContent = format(value);
     }
     if (details) {
@@ -185,16 +221,16 @@ function overview() {
   heading.append(element("h2", "Recent activity"), link("audit", "View audit log"));
   recent.append(heading, tableFor("audit", state.tables.audit.rows.slice(0, 4), false));
   const incidents = element("section", undefined, "panel recent");
-  incidents.append(element("h2", "Operational alerts"), element("p", "Open a sample incident to inspect its impact and related activity."));
-  for (const key of ["canisters", "archives"]) {
-    for (const row of state.tables[key].rows) {
-      if (!Object.hasOwn(incidentDetails, row[0])) continue;
-      const item = element("div", undefined, "incident-row");
-      const button = element("button", String(row[0]), "text-button");
-      button.addEventListener("click", () => recordDetails(key, row));
-      item.append(button, badge(row[4]), element("small", incidentDetails[row[0]].since));
-      incidents.append(item);
-    }
+  const incidentHeading = element("div", undefined, "toolbar");
+  incidentHeading.append(element("h2", "Operational alerts"), link("incidents", "View all " + format(incidentRows.length) + " alerts"));
+  incidents.append(incidentHeading);
+  for (const row of incidentRows.slice(0, 5)) {
+    const item = element("div", undefined, "incident-row");
+    const button = element("button", String(row[0]), "text-button");
+    button.setAttribute("aria-label", "View incident for " + row[0]);
+    button.addEventListener("click", () => recordDetails("incidents", row));
+    item.append(button, badge(row[2]), element("small", row[1] + " · " + row[3]));
+    incidents.append(item);
   }
   view.append(grid, panels, incidents, recent);
 }
@@ -274,10 +310,11 @@ function directory(key, params) {
   const { fields, rows } = state.tables[key];
   search.value = params.get("q") ?? "";
   let relatedField = fields.indexOf(params.get("field"));
-  const statusIndex = fields.indexOf("Status");
+  const filterField = key === "incidents" ? "Severity" : "Status";
+  const statusIndex = fields.indexOf(filterField);
   const status = element("select");
-  status.setAttribute("aria-label", "Filter by status");
-  status.add(new Option("All statuses", ""));
+  status.setAttribute("aria-label", "Filter by " + filterField.toLowerCase());
+  status.add(new Option(key === "incidents" ? "All severities" : "All statuses", ""));
   if (statusIndex >= 0) {
     for (const value of [...new Set(rows.map(row => row[statusIndex]))].sort()) status.add(new Option(value, value));
     controls.append(status);
@@ -474,7 +511,7 @@ function render(message = "") {
 
 document.querySelector("#reset").addEventListener("click", () => {
   openDialog("Reset demo?", element("p", "This clears changes made during this preview session."), () => {
-    state.tables = structuredClone(datasets);
+    state.tables = { ...structuredClone(datasets), incidents: state.tables.incidents };
     state.settings = structuredClone(presets);
     render("Demo reset.");
   });
