@@ -65,3 +65,39 @@ export const presets = {
   Appearance: { "Default theme": "System", "Message density": "Comfortable", "Show channel icons": true },
   Privacy: { "Show online status": true, "Allow message requests": true, "Show read receipts": false }
 };
+
+// Deterministic fixtures exercise multi-page tables and operational edge cases.
+const regions = ["Amsterdam", "Singapore", "Toronto", "São Paulo", "Seoul", "Nairobi"];
+const topics = ["Product", "Engineering", "Community", "Support", "Localization", "Research"];
+for (const [regionIndex, region] of regions.entries()) {
+  const community = region + " Hub";
+  datasets.communities.rows.push([community, "demo-community-" + (1100 + regionIndex), 1250 + regionIndex * 317, topics.length, regionIndex === 4 ? "Private" : "Active"]);
+  for (const [topicIndex, topic] of topics.entries()) {
+    const key = regionIndex * topics.length + topicIndex;
+    const user = "Member " + String(key + 101);
+    const principal = "demo-principal-" + String(key + 101);
+    const status = key % 13 === 0 ? "Suspended" : key % 7 === 0 ? "Restricted" : "Active";
+    datasets.users.rows.push([user, principal, topicIndex === 0 ? "Moderator" : "Member", status, "Nov " + String(1 + key % 30) + ", 2026"]);
+    datasets.groups.rows.push([topic + " · " + region, user, 15 + key * 3, topicIndex % 2 ? "Private" : "Invite only", topicIndex === 5 ? "Archived" : "Active"]);
+    datasets.channels.rows.push(["# " + topic.toLowerCase(), community, "Text", topicIndex === 0 ? "Public" : "Members", topicIndex === 5 ? "Archived" : "Active"]);
+    if (status !== "Active") datasets.bans.rows.push([community, principal, "Sample moderation case", "Active"]);
+  }
+  const utilization = [34, 61, 84, 96, 22, 100][regionIndex];
+  datasets.shards.rows.push(["Inbox " + String(regionIndex + 4).padStart(2, "0"), utilization * 50, 5000, utilization + "%", utilization >= 95 ? "High load" : "Healthy"]);
+  datasets.quotas.rows.push([community, 210 + regionIndex * 165, 1000, "MB", regionIndex === 5 ? "Over limit" : "Healthy"]);
+}
+datasets.canisters.rows.push(
+  ["Search", "4z5lu-zyaaa-aaaao-qqouq-cai", "410.2 MB", "0.29 T", "Low cycles"],
+  ["Gateway", "ey3tv-myaaa-aaaae-ahhcq-cai", "51.1 MB", "1.02 T", "Degraded"],
+  ["Archive replica", "demo-canister-archive", "Unavailable", "Unavailable", "Offline"]
+);
+datasets.archives.rows.push(
+  ["Regional archive", "Inbox 04", 43420, "Nov 25, 2026", "Verified"],
+  ["Archive retry", "Inbox 08", 0, "Dec 1, 2026", "Failed"],
+  ["Cold storage sync", "Inbox 09", 132600, "Dec 1, 2026", "Queued"]
+);
+datasets.audit.rows.push(
+  ["Flag low cycles", "Search", "demo-monitor", "Balance below sample threshold", "Nov 30, 2026"],
+  ["Report archive failure", "Inbox 08", "demo-monitor", "Sample archive job timed out", "Nov 29, 2026"],
+  ["Review restriction", "Amsterdam Hub", "demo-moderator", "Sample moderation case", "Nov 28, 2026"]
+);
