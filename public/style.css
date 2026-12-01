@@ -117,3 +117,9 @@ button:disabled { opacity: .5; cursor: default; }
 .filter-scope { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; flex-wrap: wrap; }
 .filter-scope[hidden] { display: none; }
 .filter-scope span { border-radius: 6px; padding: 5px 8px; background: #eeebff; color: var(--purple); }
+
+.incident-row { display: grid; grid-template-columns: minmax(100px, 1fr) auto minmax(100px, auto); align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); }
+.incident-row:first-of-type { margin-top: 12px; }
+.incident-row button { text-align: left; }
+.incident-row small, .related small { color: var(--muted); }
+.related p { margin: 0 0 4px; }
