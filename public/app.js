@@ -210,24 +210,106 @@ function managementForm(key) {
 function directory(key) {
   const panel = element("section", undefined, "panel");
   const toolbar = element("div", undefined, "toolbar");
+  const controls = element("div", undefined, "filters");
   const search = element("input");
   Object.assign(search, { type: "search", placeholder: "Filter records…" });
   search.setAttribute("aria-label", "Filter records");
   const count = element("span", undefined, "count");
   count.setAttribute("aria-live", "polite");
-  toolbar.append(count, search);
+  const { fields, rows } = state.tables[key];
+  const statusIndex = fields.indexOf("Status");
+  const status = element("select");
+  status.setAttribute("aria-label", "Filter by status");
+  status.add(new Option("All statuses", ""));
+  if (statusIndex >= 0) {
+    for (const value of [...new Set(rows.map(row => row[statusIndex]))].sort()) status.add(new Option(value, value));
+    controls.append(status);
+  }
+  const sort = element("select");
+  sort.setAttribute("aria-label", "Sort records");
+  sort.add(new Option("Default order", ""));
+  for (const [index, field] of fields.entries()) {
+    sort.add(new Option(field + " ↑", index + ":asc"));
+    sort.add(new Option(field + " ↓", index + ":desc"));
+  }
+  controls.append(search, sort);
+  toolbar.append(count, controls);
   const results = element("div");
+  const footer = element("div", undefined, "table-footer");
+  const previous = element("button", "Previous", "secondary");
+  const next = element("button", "Next", "secondary");
+  const pageNumber = element("span");
+  footer.append(previous, pageNumber, next);
+  let page = 1;
+  const pageSize = 10;
+  const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
   function filter() {
     const query = search.value.trim().toLowerCase();
-    const rows = state.tables[key].rows.filter(row => row.some(value => String(value).toLowerCase().includes(query)));
-    count.textContent = rows.length + (rows.length === 1 ? " record" : " records");
-    results.replaceChildren(tableFor(key, rows));
+    const matches = rows.filter(row =>
+      (!status.value || row[statusIndex] === status.value) &&
+      row.some(value => String(value).toLowerCase().includes(query))
+    );
+    if (sort.value) {
+      const [index, direction] = sort.value.split(":");
+      matches.sort((left, right) => {
+        const compare = collator.compare(String(left[index]), String(right[index]));
+        return direction === "asc" ? compare : -compare;
+      });
+    }
+    const total = Math.max(1, Math.ceil(matches.length / pageSize));
+    page = Math.min(page, total);
+    count.textContent = matches.length + (matches.length === 1 ? " record" : " records");
+    results.replaceChildren(tableFor(key, matches.slice((page - 1) * pageSize, page * pageSize)));
+    footer.hidden = total === 1;
+    pageNumber.textContent = "Page " + page + " of " + total;
+    previous.disabled = page === 1;
+    next.disabled = page === total;
   }
-  search.addEventListener("input", filter);
+  function resetPage() { page = 1; filter(); }
+  search.addEventListener("input", resetPage);
+  status.addEventListener("change", resetPage);
+  sort.addEventListener("change", resetPage);
+  previous.addEventListener("click", () => { page--; filter(); });
+  next.addEventListener("click", () => { page++; filter(); });
   filter();
-  panel.append(toolbar, results);
+  panel.append(toolbar, results, footer);
   view.append(panel);
   if (key === "bans" || key === "quotas") view.append(managementForm(key));
+}
+
+function globalSearch() {
+  const panel = element("div", undefined, "global-search");
+  const input = element("input");
+  Object.assign(input, { type: "search", placeholder: "Search pages and demo records…" });
+  input.setAttribute("aria-label", "Search pages and demo records");
+  const results = element("div", undefined, "search-results");
+  function update() {
+    const term = input.value.trim().toLowerCase();
+    results.replaceChildren();
+    for (const [key, name] of Object.entries(labels)) {
+      if (!term || name.toLowerCase().includes(term)) results.append(link(key));
+      if (!term || !state.tables[key]) continue;
+      for (const row of state.tables[key].rows) {
+        if (!row.some(value => String(value).toLowerCase().includes(term))) continue;
+        const entry = element("button", name + " / " + row[0], "text-button");
+        entry.addEventListener("click", () => {
+          dialog.addEventListener("close", () => recordDetails(key, row), { once: true });
+          dialog.close();
+        });
+        results.append(entry);
+        if (results.childElementCount >= 25) return;
+      }
+    }
+    if (!results.childElementCount) results.append(element("p", "No matches."));
+  }
+  results.addEventListener("click", event => {
+    if (event.target.closest("a")) dialog.close();
+  });
+  input.addEventListener("input", update);
+  panel.append(input, results);
+  update();
+  openDialog("Search Dashboard", panel);
+  input.focus();
 }
 
 function settings() {
@@ -301,5 +383,6 @@ document.querySelector("#reset").addEventListener("click", () => {
     render("Demo reset.");
   });
 });
+document.querySelector("#search").addEventListener("click", globalSearch);
 window.addEventListener("hashchange", () => render());
 render();
