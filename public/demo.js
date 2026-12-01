@@ -135,3 +135,10 @@ for (let index = 0; index < largeCommunities; index++) {
   }
   datasets.audit.rows.push(["Review community settings", community, "demo-operator-" + String(index % 12 + 1), "Synthetic operations event", "Nov " + String(30 - index % 30) + ", 2026"]);
 }
+
+export const incidentDetails = {
+  "Search": { since: "Dec 1, 2026 · 09:20 UTC", impact: "Search indexing may stop when the cycles balance is exhausted.", next: "Review the burn rate and confirm the next funding window." },
+  "Gateway": { since: "Dec 1, 2026 · 09:42 UTC", impact: "Some regional requests may have higher response times.", next: "Check affected routes and compare latency across regions." },
+  "Archive replica": { since: "Dec 1, 2026 · 10:04 UTC", impact: "Archive verification is unavailable for this replica.", next: "Verify replica availability before retrying archive jobs." },
+  "Archive retry": { since: "Dec 1, 2026 · 10:18 UTC", impact: "The Inbox 08 archive has not produced a verified snapshot.", next: "Check the source shard and the most recent audit activity before retrying." }
+};
