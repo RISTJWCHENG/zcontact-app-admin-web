@@ -1,6 +1,6 @@
 # zcontact-app-admin-web
 
-独立 ICP 静态资源 canister。包含分片监控、归档状态、配额管理、封禁管理和审计日志。界面默认使用生产模式，未配置后台时进入未连接状态。
+zcontact 管理界面。包含分片监控、归档状态、配额管理、封禁管理和审计日志。界面默认使用生产模式，未配置后台时进入未连接状态。
 
 ## 本地演示
 
@@ -19,16 +19,8 @@
 
 `zcontact-app-admin` 负责在每次读取和写入时校验调用者权限，验证输入，记录审计日志，再按其业务协议向业务 canister 发出指令。资源 canister 的发布权限和后台管理权限应分别分配。上线前应按真实接口核对配额单位、Principal 校验及操作完成语义。
 
-## 独立发布
+## ICP 主网目标
 
-本项目的 `canister_ids.json` 将 IC 主网部署目标固定为 `464na-uaaaa-aaaao-qqoua-cai`。使用已获目标 canister 授权的 dfx 身份，在仓库根目录核对目标后发布：
+`hwssg-siaaa-aaaab-ahgiq-cai` 是管理界面和管理 API 共用的部署目标。当前仓库包含静态前端。待同一 Wasm 提供经过认证的网页资源、管理员鉴权与管理接口后，再部署。GitHub Actions 当前只验证前端和目标配置。
 
-```sh
-dfx identity get-principal
-dfx canister id zcontact-app-admin-web --network ic
-dfx deploy zcontact-app-admin-web --network ic
-```
-
-发布后访问 https://464na-uaaaa-aaaao-qqoua-cai.icp0.io/ 。保留每次发布的完整资源产物，回滚时重新部署对应版本的管理前端资源。
-
-当前交付未接入实际后台，也未经 ICP 网络部署验证。
+线上地址：https://hwssg-siaaa-aaaab-ahgiq-cai.icp0.io/
