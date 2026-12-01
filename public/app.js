@@ -1,4 +1,4 @@
-import { datasets, presets } from "./demo.js";
+import { datasets, incidentDetails, presets } from "./demo.js";
 
 const groups = {
   Workspace: { overview: "Overview", settings: "App Presets" },
@@ -93,6 +93,18 @@ function recordDetails(key, row) {
     });
     body.append(related);
   }
+  const incident = Object.hasOwn(incidentDetails, row[0]) ? incidentDetails[row[0]] : null;
+  if (incident && (key === "canisters" || key === "archives")) {
+    const section = element("section", undefined, "related");
+    section.append(element("h3", "Incident details"), element("small", incident.since),
+      element("p", incident.impact), element("p", incident.next));
+    if (key === "archives") section.append(filteredLink("shards", "View source shard", row[1], "Shard"));
+    section.append(filteredLink("audit", "View related audit activity", key === "archives" ? row[1] : row[0]));
+    section.addEventListener("click", event => {
+      if (event.target.closest("a")) dialog.close();
+    });
+    body.append(section);
+  }
   openDialog(String(row[0]), body);
 }
 
@@ -172,7 +184,19 @@ function overview() {
   const heading = element("div", undefined, "toolbar");
   heading.append(element("h2", "Recent activity"), link("audit", "View audit log"));
   recent.append(heading, tableFor("audit", state.tables.audit.rows.slice(0, 4), false));
-  view.append(grid, panels, recent);
+  const incidents = element("section", undefined, "panel recent");
+  incidents.append(element("h2", "Operational alerts"), element("p", "Open a sample incident to inspect its impact and related activity."));
+  for (const key of ["canisters", "archives"]) {
+    for (const row of state.tables[key].rows) {
+      if (!Object.hasOwn(incidentDetails, row[0])) continue;
+      const item = element("div", undefined, "incident-row");
+      const button = element("button", String(row[0]), "text-button");
+      button.addEventListener("click", () => recordDetails(key, row));
+      item.append(button, badge(row[4]), element("small", incidentDetails[row[0]].since));
+      incidents.append(item);
+    }
+  }
+  view.append(grid, panels, incidents, recent);
 }
 
 function addLabel(form, title, input) {
