@@ -122,7 +122,8 @@ function overview() {
   const panels = element("div", undefined, "overview-grid");
   const utilization = element("section", undefined, "panel chart");
   utilization.append(element("h2", "Shard utilization"), element("p", "Allocated accounts as a share of capacity"));
-  for (const [name, , , percent, status] of state.tables.shards.rows) {
+  const busiest = [...state.tables.shards.rows].sort((a, b) => Number.parseInt(b[3], 10) - Number.parseInt(a[3], 10));
+  for (const [name, , , percent, status] of busiest.slice(0, 5)) {
     const row = element("div", undefined, "bar-row");
     const meter = element("meter");
     Object.assign(meter, { min: 0, max: 100, value: Number.parseInt(percent, 10), low: 0, high: 85, optimum: 20 });
@@ -132,11 +133,17 @@ function overview() {
   }
   const resources = element("section", undefined, "panel resources");
   resources.append(element("h2", "Canister health"));
-  for (const [name, , storage, , status] of state.tables.canisters.rows) {
+  const canisters = state.tables.canisters.rows;
+  const attention = canisters.filter(row => row[4] !== "Healthy");
+  const summary = [...attention, ...canisters.filter(row => row[4] === "Healthy")].slice(0, 5);
+  resources.append(element("p", format(attention.length) + " of " + format(canisters.length) + " need attention"));
+  for (const [name, , storage, , status] of summary) {
     const row = element("div", undefined, "resource");
     row.append(element("span", name), element("small", storage), badge(status));
     resources.append(row);
   }
+  utilization.append(link("shards", "View all shards →"));
+  resources.append(link("canisters", "View all canisters →"));
   panels.append(utilization, resources);
   const recent = element("section", undefined, "panel recent");
   const heading = element("div", undefined, "toolbar");
