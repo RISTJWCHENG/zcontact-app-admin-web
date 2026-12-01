@@ -153,3 +153,33 @@ button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 470px) {
   .chart-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keep the directory tools aligned with the data they affect. */
+.page-head + .notice:empty { min-height: 0; margin: 0 0 20px; }
+.topbar { padding-block: 10px; }
+.top-actions { gap: 12px; }
+.top-actions #reset { font-size: 12px; color: var(--muted); min-height: 36px; }
+.directory-panel .toolbar { justify-content: flex-start; }
+.directory-panel .filters { width: 100%; justify-content: flex-start; gap: 10px; }
+.directory-panel .filters input[type="search"] { width: min(320px, 100%); }
+.directory-panel .filters select { min-width: 126px; }
+.directory-panel .filters input, .directory-panel .filters select, .pager button, .pager select, .pager input { min-height: 40px; }
+.directory-panel .table-wrap { border: 1px solid var(--line); border-radius: 9px; }
+.directory-panel th, .directory-panel td { padding: 8px 12px; }
+.directory-panel tbody tr:hover, .directory-panel tbody tr:focus-within { background: #f7f6fe; }
+.row-action { min-height: 34px; min-width: 52px; border: 1px solid #e1dcf8; border-radius: 6px; background: #f6f3ff; color: #4736a8; font-size: 12px; font-weight: 650; }
+.row-action:hover { background: #eae4ff; border-color: #b7adf0; }
+.secondary:hover:not(:disabled) { background: #f5f3fc; border-color: #bab1e2; }
+.directory-panel .table-footer { justify-content: space-between; gap: 8px 16px; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pager[hidden] { display: none; }
+@media (min-width: 701px) {
+  .sidebar { height: 100dvh; min-height: 0; overflow-y: auto; }
+}
+@media (max-width: 700px) {
+  .topbar { flex-wrap: wrap; }
+  .directory-panel { padding: 14px; }
+  .directory-panel .filters input[type="search"] { flex-basis: 100%; width: 100%; }
+  .directory-panel .filters select { min-width: 0; flex: 1; }
+  .directory-panel .pager button, .directory-panel .pager select, .directory-panel .pager input, .row-action { min-height: 44px; }
+}
