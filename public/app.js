@@ -19,27 +19,32 @@ const incidentPolicies = {
 };
 const incidentSources = new Map();
 const incidentRows = [];
-for (const key of ["canisters", "archives", "shards", "quotas"]) {
-  const { fields, rows } = datasets[key];
-  const statusIndex = fields.indexOf("Status");
-  for (const row of rows) {
-    const title = row[0];
-    const status = row[statusIndex];
-    const policy = incidentPolicies[status];
-    if (!policy) continue;
-    const [severity, impact, next] = policy;
-    const detail = Object.hasOwn(incidentDetails, title) ? incidentDetails[title] : { impact, next };
-    const reported = detail.since ?? (key === "archives" ? row[3] : "Dec 1, 2026 · 11:00 UTC");
-    incidentSources.set(labels[key] + "/" + title, { key, row, detail });
-    incidentRows.push([title, labels[key], severity, status, reported]);
+function refreshIncidents() {
+  incidentSources.clear();
+  incidentRows.length = 0;
+  for (const key of ["canisters", "archives", "shards", "quotas"]) {
+    const { fields, rows } = state.tables[key];
+    const statusIndex = fields.indexOf("Status");
+    for (const row of rows) {
+      const title = row[0];
+      const status = row[statusIndex];
+      const policy = incidentPolicies[status];
+      if (!policy) continue;
+      const [severity, impact, next] = policy;
+      const detail = Object.hasOwn(incidentDetails, title) ? incidentDetails[title] : { impact, next };
+      const reported = detail.since ?? (key === "archives" ? row[3] : "Dec 1, 2026 · 11:00 UTC");
+      incidentSources.set(labels[key] + "/" + title, { key, row, detail });
+      incidentRows.push([title, labels[key], severity, status, reported]);
+    }
   }
+  incidentRows.sort((left, right) => Number(right[2] === "Critical") - Number(left[2] === "Critical"));
+  state.tables.incidents = {
+    description: "Investigate simulated infrastructure and storage alerts by severity.",
+    fields: ["Resource", "Area", "Severity", "Status", "First observed"],
+    rows: incidentRows
+  };
 }
-incidentRows.sort((left, right) => Number(right[2] === "Critical") - Number(left[2] === "Critical"));
-state.tables.incidents = {
-  description: "Investigate simulated infrastructure and storage alerts by severity.",
-  fields: ["Resource", "Area", "Severity", "Status", "First observed"],
-  rows: incidentRows
-};
+refreshIncidents();
 const view = document.querySelector("#view");
 const notice = document.querySelector("#notice");
 const dialog = document.querySelector("#dialog");
@@ -279,7 +284,8 @@ function managementForm(key) {
       if (quota) {
         const row = state.tables.quotas.rows.find(record => record[0] === scope);
         row[2] = Number(input);
-        row[4] = row[1] > row[2] ? "Over limit" : row[1] >= row[2] * 0.85 ? "Near limit" : "Healthy";
+        row[4] = row[1] > row[2] ? "Over limit" : row[2] > 0 && row[1] >= row[2] * 0.85 ? "Near limit" : "Healthy";
+        refreshIncidents();
       } else {
         const rows = state.tables.bans.rows;
         const index = rows.findIndex(row => row[0] === scope && row[1] === input);
@@ -511,7 +517,8 @@ function render(message = "") {
 
 document.querySelector("#reset").addEventListener("click", () => {
   openDialog("Reset demo?", element("p", "This clears changes made during this preview session."), () => {
-    state.tables = { ...structuredClone(datasets), incidents: state.tables.incidents };
+    state.tables = structuredClone(datasets);
+    refreshIncidents();
     state.settings = structuredClone(presets);
     render("Demo reset.");
   });
