@@ -197,13 +197,18 @@ function trafficChart() {
   const panel = element("section", undefined, "panel traffic-chart");
   const heading = element("div", undefined, "chart-heading");
   const title = element("div");
-  title.append(element("h2", "Chat activity"), element("p", "Illustrative message volume · last 7 days"));
+  title.append(element("h2", "Chat activity"), element("p", "Simulated message volume"));
   const period = element("select");
   period.setAttribute("aria-label", "Traffic period");
   period.add(new Option("Last 7 days", "7"));
   period.add(new Option("Last 3 days", "3"));
   heading.append(title, period);
+  const frame = element("div", undefined, "traffic-frame");
+  const axis = element("div", undefined, "traffic-axis");
+  axis.setAttribute("aria-hidden", "true");
+  for (const tick of ["120k", "90k", "60k", "30k", "0"]) axis.append(element("span", tick));
   const plot = element("div", undefined, "traffic-plot");
+  frame.append(axis, plot);
   const detail = element("p", undefined, "chart-detail");
   detail.setAttribute("aria-live", "polite");
   const legend = element("div", undefined, "chart-key");
@@ -231,7 +236,7 @@ function trafficChart() {
     plot.lastElementChild.click();
   }
   period.addEventListener("change", update);
-  panel.append(heading, plot, legend, detail);
+  panel.append(heading, frame, legend, detail);
   update();
   return panel;
 }
@@ -259,7 +264,7 @@ function distributionChart(title, caption, buckets, key) {
     const entry = filteredLink(key, "", name, field);
     const dot = element("span", undefined, "legend-dot");
     dot.style.backgroundColor = color;
-    entry.append(dot, element("span", name), element("strong", format(count)));
+    entry.append(dot, element("span", name), element("strong", format(count)), element("span", "›", "legend-chevron"));
     list.append(entry);
   }
   graphic.append(ring, list);
@@ -330,7 +335,7 @@ function overview() {
   ], "incidents"), distributionChart("Canister status", "Fleet health in the demo dataset", [
     { name: "Healthy", count: canisters.length - attention.length, color: "#24a783", field: "Status" },
     { name: "Low cycles", count: canisters.filter(row => row[4] === "Low cycles").length, color: "#edab44", field: "Status" },
-    { name: "Degraded", count: canisters.filter(row => row[4] === "Degraded").length, color: "#8170ea", field: "Status" },
+    { name: "Degraded", count: canisters.filter(row => row[4] === "Degraded").length, color: "#b47b25", field: "Status" },
     { name: "Offline", count: canisters.filter(row => row[4] === "Offline").length, color: "#cb4562", field: "Status" }
   ], "canisters"));
   view.append(grid, charts, panels, incidents, recent);
