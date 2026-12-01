@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zcontact 管理控制台</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<aside>
+  <div class="brand"><span>z</span> zcontact</div>
+  <div class="side-label">管理控制台</div>
+  <nav aria-label="管理页面">
+    <button data-tab="shards">分片监控</button>
+    <button data-tab="archives">归档状态</button>
+    <button data-tab="quotas">配额管理</button>
+    <button data-tab="bans">封禁管理</button>
+    <button data-tab="audit">审计日志</button>
+  </nav>
+  <div class="side-foot">Internet Computer</div>
+</aside>
+<main>
+<header><div class="breadcrumb">zcontact / 管理控制台</div><div class="session"><span id="mode"></span><button id="session" type="button"></button></div></header>
+<section class="content">
+  <div class="page-head"><div><h1 id="title"></h1><p id="subtitle"></p></div><button id="refresh" type="button" class="secondary">刷新数据</button></div>
+  <p id="notice" role="status" aria-live="polite"></p>
+  <div id="view"></div>
+</section>
+</main>
+<dialog id="confirm">
+  <form method="dialog">
+    <h2>确认管理操作</h2>
+    <p id="operation"></p>
+    <div class="actions"><button value="cancel" autofocus>取消</button><button value="confirm" class="primary">确认提交</button></div>
+  </form>
+</dialog>
+</body>
+</html>
