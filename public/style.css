@@ -226,3 +226,8 @@ button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 340px) {
   .metrics { grid-template-columns: minmax(0, 1fr); }
 }
+
+.incident-editor { margin-top: 16px; }
+.incident-history { margin: 0 0 8px; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+.incident-editor label { margin-bottom: 4px; }
+dialog { max-height: 85dvh; overflow-y: auto; }
