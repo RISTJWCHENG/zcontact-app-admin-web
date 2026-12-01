@@ -102,3 +102,7 @@ button:disabled { opacity: .5; cursor: default; }
 .search-results a:hover, .search-results button:hover { background: #eeebff; }
 
 .danger { color: #96263a; background: #ffe8ec; }
+
+.table-footer { flex-wrap: wrap; }
+.page-jump { display: flex; align-items: center; gap: 6px; }
+.page-jump input { width: 78px; }
