@@ -1,39 +1,33 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>zcontact Admin Console</title>
-<link rel="stylesheet" href="./style.css">
-<script type="module" src="./app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a2a">
+  <title>zcontact Dashboard</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
-<aside>
-  <div class="brand"><span>z</span> zcontact</div>
-  <div class="side-label">Admin Console</div>
-  <nav aria-label="Admin navigation">
-    <button data-tab="shards">Shard Monitoring</button>
-    <button data-tab="archives">Archives</button>
-    <button data-tab="quotas">Quotas</button>
-    <button data-tab="bans">Bans</button>
-    <button data-tab="audit">Audit Log</button>
-  </nav>
-  <div class="side-foot">Internet Computer</div>
-</aside>
-<main>
-<header><div class="breadcrumb">zcontact / Admin Console</div><div class="session"><span id="mode"></span><button id="session" type="button"></button></div></header>
-<section class="content">
-  <div class="page-head"><div><h1 id="title"></h1><p id="subtitle"></p></div><button id="refresh" type="button" class="secondary">Refresh</button></div>
-  <p id="notice" role="status" aria-live="polite"></p>
-  <div id="view"></div>
-</section>
-</main>
-<dialog id="confirm">
-  <form method="dialog">
-    <h2>Confirm admin action</h2>
-    <p id="operation"></p>
-    <div class="actions"><button value="cancel" autofocus>Cancel</button><button value="confirm" class="primary">Submit action</button></div>
-  </form>
-</dialog>
+  <aside class="sidebar">
+    <a class="brand" href="#overview"><span class="mark">z</span><span>zcontact<small>Dashboard</small></span></a>
+    <nav id="nav" aria-label="Dashboard navigation"></nav>
+    <div class="workspace"><span class="dot"></span><div>Preview workspace<small>Internet Computer</small></div></div>
+  </aside>
+  <main>
+    <header class="topbar"><span id="breadcrumb">Dashboard / Overview</span><span class="preview">Demo mode</span></header>
+    <div class="content">
+      <section class="page-head"><div><h1 id="title"></h1><p id="subtitle"></p></div><button id="reset" class="secondary">Reset demo</button></section>
+      <p class="notice" role="status" id="notice"></p>
+      <div id="view"></div>
+    </div>
+  </main>
+  <dialog id="dialog">
+    <form method="dialog">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body"></div>
+      <footer><button value="close" class="secondary" autofocus>Close</button><button id="confirm" value="confirm" class="primary">Confirm</button></footer>
+    </form>
+  </dialog>
 </body>
 </html>
