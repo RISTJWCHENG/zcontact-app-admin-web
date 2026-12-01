@@ -18,6 +18,7 @@ const incidentPolicies = {
   "Near limit": ["Warning", "This storage scope is approaching its quota.", "Review the latest usage before adjusting its limit."]
 };
 const incidentSources = new Map();
+const incidentHandling = new Map();
 const incidentRows = [];
 function refreshIncidents() {
   incidentSources.clear();
@@ -34,13 +35,14 @@ function refreshIncidents() {
       const detail = Object.hasOwn(incidentDetails, title) ? incidentDetails[title] : { impact, next };
       const reported = detail.since ?? (key === "archives" ? row[3] : "Dec 1, 2026 · 11:00 UTC");
       incidentSources.set(labels[key] + "/" + title, { key, row, detail });
-      incidentRows.push([title, labels[key], severity, status, reported]);
+      const handling = incidentHandling.get(labels[key] + "/" + title);
+      incidentRows.push([title, labels[key], severity, status, reported, handling?.status ?? "Unassigned"]);
     }
   }
   incidentRows.sort((left, right) => Number(right[2] === "Critical") - Number(left[2] === "Critical"));
   state.tables.incidents = {
     description: "Investigate simulated infrastructure and storage alerts by severity.",
-    fields: ["Resource", "Area", "Severity", "Status", "First observed"],
+    fields: ["Resource", "Area", "Severity", "Status", "First observed", "Handling"],
     rows: incidentRows
   };
 }
@@ -77,11 +79,12 @@ function audit(action, target, reason) {
   state.tables.audit.rows.unshift([action, target, "demo-admin", reason, date]);
 }
 
-function openDialog(title, body, onConfirm) {
+function openDialog(title, body, onConfirm, confirmLabel = "Confirm") {
   dialog.returnValue = "";
   document.querySelector("#dialog-title").textContent = title;
   document.querySelector("#dialog-body").replaceChildren(body);
   confirm.hidden = !onConfirm;
+  confirm.textContent = confirmLabel;
   pendingAction = onConfirm;
   dialog.showModal();
 }
@@ -99,7 +102,7 @@ function format(value) {
 function badge(value) {
   const tone = ["Suspended", "Over limit", "Failed", "Offline", "Critical"].includes(value) ? "danger" :
     ["Restricted", "High load", "Near limit", "In progress", "Low cycles", "Degraded", "Queued", "Warning"].includes(value) ? "warning" :
-    ["Healthy", "Active", "Verified"].includes(value) ? "good" : "neutral";
+    ["Healthy", "Active", "Verified", "Resolved"].includes(value) ? "good" : "neutral";
   return element("span", value, "badge " + tone);
 }
 
@@ -109,6 +112,42 @@ function filteredLink(key, label, query, field) {
   if (field) params.set("field", field);
   anchor.href = "#" + key + "?" + params;
   return anchor;
+}
+
+function manageIncident(body, row) {
+  const identity = row[1] + "/" + row[0];
+  const current = incidentHandling.get(identity) ?? { status: "Unassigned", notes: [] };
+  const editor = element("section", undefined, "related incident-editor");
+  editor.append(element("h3", "Incident handling"));
+  if (current.notes.length) {
+    const history = element("ul", undefined, "incident-history");
+    for (const note of current.notes.slice(-3).reverse()) history.append(element("li", note));
+    editor.append(history);
+  }
+  const action = element("select");
+  const transitions = {
+    Unassigned: ["Claim incident", "In progress"],
+    "In progress": ["Resolve incident", "Resolved"],
+    Resolved: ["Reopen incident", "In progress"]
+  };
+  const [transition, next] = transitions[current.status];
+  action.add(new Option(transition, next));
+  action.add(new Option("Add note", current.status));
+  const note = element("input");
+  Object.assign(note, { required: true, maxLength: 240, placeholder: "Reason or progress update" });
+  note.addEventListener("input", () => note.setCustomValidity(note.value.trim() ? "" : "Enter a note."));
+  addLabel(editor, "Action", action);
+  addLabel(editor, "Handling note", note);
+  body.append(editor);
+  return () => {
+    const summary = action.selectedOptions[0].textContent;
+    const message = note.value.trim();
+    if (!message) return;
+    incidentHandling.set(identity, { status: action.value, notes: [...current.notes, summary + " · " + message] });
+    audit(summary, row[0], message);
+    refreshIncidents();
+    render("Demo incident updated.");
+  };
 }
 
 function recordDetails(key, row) {
@@ -146,7 +185,10 @@ function recordDetails(key, row) {
     });
     body.append(section);
   }
-  openDialog(String(row[0]), body);
+  if (key === "incidents") {
+    const save = manageIncident(body, row);
+    openDialog(String(row[0]), body, save, "Save update");
+  } else openDialog(String(row[0]), body);
 }
 
 function tableFor(key, rows, details = true) {
@@ -169,7 +211,7 @@ function tableFor(key, rows, details = true) {
     const tr = body.insertRow();
     for (const [index, value] of row.entries()) {
       const cell = tr.insertCell();
-      if (["Status", "Severity"].includes(fields[index])) cell.append(badge(value));
+      if (["Status", "Severity", "Handling"].includes(fields[index])) cell.append(badge(value));
       else cell.textContent = format(value);
     }
     if (details) {
@@ -317,9 +359,10 @@ function overview() {
   recent.append(heading, tableFor("audit", state.tables.audit.rows.slice(0, 4), false));
   const incidents = element("section", undefined, "panel recent");
   const incidentHeading = element("div", undefined, "toolbar");
+  const openAlerts = incidentRows.filter(row => row[5] !== "Resolved");
   incidentHeading.append(element("h2", "Operational alerts"), link("incidents", "View all " + format(incidentRows.length) + " alerts"));
   incidents.append(incidentHeading);
-  for (const row of incidentRows.slice(0, 5)) {
+  for (const row of openAlerts.slice(0, 5)) {
     const item = element("div", undefined, "incident-row");
     const button = element("button", String(row[0]), "text-button");
     button.setAttribute("aria-label", "View incident for " + row[0]);
@@ -329,7 +372,7 @@ function overview() {
   }
   const charts = element("div", undefined, "chart-grid");
   const critical = incidentRows.filter(row => row[2] === "Critical").length;
-  charts.append(trafficChart(), distributionChart("Alert severity", "Open alerts by severity", [
+  charts.append(trafficChart(), distributionChart("Alert severity", "Alerts by severity", [
     { name: "Critical", count: critical, color: "#cb4562", field: "Severity" },
     { name: "Warning", count: incidentRows.length - critical, color: "#edab44", field: "Severity" }
   ], "incidents"), distributionChart("Canister status", "Fleet health in the demo dataset", [
@@ -434,6 +477,13 @@ function directory(key, params) {
     sort.add(new Option(field + " ↑", index + ":asc"));
     sort.add(new Option(field + " ↓", index + ":desc"));
   }
+  const handling = element("select");
+  if (key === "incidents") {
+    handling.setAttribute("aria-label", "Filter by handling");
+    handling.add(new Option("All handling states", ""));
+    for (const value of ["Unassigned", "In progress", "Resolved"]) handling.add(new Option(value, value));
+    controls.append(handling);
+  }
   controls.append(sort);
   toolbar.append(controls);
   const scope = element("div", undefined, "filter-scope");
@@ -465,6 +515,7 @@ function directory(key, params) {
     scopeLabel.textContent = relatedField < 0 ? "" : fields[relatedField] + " · " + search.value;
     const matches = rows.filter(row =>
       (!status.value || row[statusIndex] === status.value) &&
+      (!handling.value || row[5] === handling.value) &&
       (
         relatedField >= 0
           ? String(row[relatedField]).toLowerCase() === query
@@ -505,6 +556,7 @@ function directory(key, params) {
   });
   status.addEventListener("change", resetPage);
   sort.addEventListener("change", resetPage);
+  handling.addEventListener("change", resetPage);
   size.addEventListener("change", () => { pageSize = Number(size.value); resetPage(); });
   jump.addEventListener("submit", event => {
     event.preventDefault();
@@ -626,6 +678,7 @@ function render(message = "") {
 document.querySelector("#reset").addEventListener("click", () => {
   openDialog("Reset demo?", element("p", "This clears changes made during this preview session."), () => {
     state.tables = structuredClone(datasets);
+    incidentHandling.clear();
     refreshIncidents();
     state.settings = structuredClone(presets);
     render("Demo reset.");
