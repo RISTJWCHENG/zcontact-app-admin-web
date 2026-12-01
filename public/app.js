@@ -267,6 +267,10 @@ function directory(key, params) {
   }
   controls.append(search, sort);
   toolbar.append(count, controls);
+  const scope = element("div", undefined, "filter-scope");
+  const scopeLabel = element("span");
+  const clearScope = element("button", "Clear filter", "text-button");
+  scope.append(scopeLabel, clearScope);
   const results = element("div");
   const footer = element("div", undefined, "table-footer");
   const previous = element("button", "Previous", "secondary");
@@ -286,6 +290,8 @@ function directory(key, params) {
   const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
   function filter() {
     const query = search.value.trim().toLowerCase();
+    scope.hidden = relatedField < 0;
+    scopeLabel.textContent = relatedField < 0 ? "" : fields[relatedField] + " · " + search.value;
     const matches = rows.filter(row =>
       (!status.value || row[statusIndex] === status.value) &&
       (
@@ -319,6 +325,9 @@ function directory(key, params) {
   }
   function resetPage() { page = 1; filter(); }
   search.addEventListener("input", () => { relatedField = -1; resetPage(); });
+  clearScope.addEventListener("click", () => {
+    location.hash = key;
+  });
   status.addEventListener("change", resetPage);
   sort.addEventListener("change", resetPage);
   size.addEventListener("change", () => { pageSize = Number(size.value); resetPage(); });
@@ -330,7 +339,7 @@ function directory(key, params) {
   previous.addEventListener("click", () => { page--; filter(); });
   next.addEventListener("click", () => { page++; filter(); });
   filter();
-  panel.append(toolbar, results, footer);
+  panel.append(toolbar, scope, results, footer);
   view.append(panel);
   if (key === "bans" || key === "quotas") view.append(managementForm(key));
 }
@@ -351,7 +360,7 @@ function globalSearch() {
       const matches = term && dataset
         ? dataset.rows.filter(row => row.some(value => String(value).toLowerCase().includes(term)))
         : [];
-      if (matchesPage || matches.length) section.append(link(key));
+      if (matchesPage || matches.length) section.append(matches.length ? filteredLink(key, name, term) : link(key));
       for (const row of matches.slice(0, 3)) {
         const entry = element("button", String(row[0]), "text-button");
         entry.addEventListener("click", () => {
