@@ -90,3 +90,13 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .content { padding-top: 23px; }
   .page-head { align-items: flex-start; }
 }
+
+.top-actions, .filters, .table-footer { display: flex; align-items: center; gap: 8px; }
+.filters { flex-wrap: wrap; justify-content: flex-end; }
+.table-footer { margin-top: 12px; justify-content: flex-end; font-size: 13px; }
+.table-footer[hidden] { display: none; }
+button:disabled { opacity: .5; cursor: default; }
+.global-search { display: grid; gap: 10px; margin-top: 12px; }
+.search-results { display: grid; gap: 4px; max-height: 45vh; overflow: auto; }
+.search-results a, .search-results button { text-align: left; padding: 6px; border-radius: 6px; }
+.search-results a:hover, .search-results button:hover { background: #eeebff; }
