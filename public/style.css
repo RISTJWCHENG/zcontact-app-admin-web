@@ -106,3 +106,10 @@ button:disabled { opacity: .5; cursor: default; }
 .table-footer { flex-wrap: wrap; }
 .page-jump { display: flex; align-items: center; gap: 6px; }
 .page-jump input { width: 78px; }
+
+.related { display: grid; gap: 5px; border-top: 1px solid var(--line); padding-top: 12px; }
+.related h3 { margin: 0 0 3px; font-size: 13px; }
+.result-group { display: grid; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.result-group:last-child { border-bottom: 0; }
+.result-group > a:first-child { font-weight: 700; }
+.result-group > button { font-weight: 500; }
