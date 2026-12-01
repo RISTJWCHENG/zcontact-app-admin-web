@@ -20,6 +20,19 @@ const incidentPolicies = {
 const incidentSources = new Map();
 const incidentHandling = new Map();
 const incidentRows = [];
+function seedIncidentHandling() {
+  incidentHandling.clear();
+  const examples = [
+    ["Search", "In progress", "demo-admin", "2026-12-01T10:20:00Z", "Checking the projected cycles runway."],
+    ["Gateway", "In progress", "demo-operator", "2026-12-01T11:05:00Z", "Comparing regional latency."],
+    ["Archive replica", "Resolved", "demo-operator", "2026-12-01T12:15:00Z", "Replica restored; awaiting the next telemetry sample."]
+  ];
+  for (const [resource, status, owner, updatedAt, reason] of examples) {
+    incidentHandling.set("Canisters/" + resource, { status, owner, updatedAt, notes: [updatedAt + " · " + owner + " · " + reason] });
+    state.tables.audit.rows.unshift(["Update incident handling", resource, owner, reason, updatedAt]);
+  }
+}
+seedIncidentHandling();
 function refreshIncidents() {
   incidentSources.clear();
   incidentRows.length = 0;
@@ -133,6 +146,10 @@ function manageIncident(body, row) {
   const [transition, next] = transitions[current.status];
   action.add(new Option(transition, next));
   action.add(new Option("Add note", current.status));
+  if (current.status === "In progress") {
+    const recipient = current.owner === "demo-admin" ? "demo-operator" : "demo-admin";
+    action.add(new Option("Hand off to " + recipient, "handoff:" + recipient));
+  }
   const note = element("input");
   Object.assign(note, { required: true, maxLength: 240, placeholder: "Reason or progress update" });
   note.addEventListener("input", () => note.setCustomValidity(note.value.trim() ? "" : "Enter a note."));
@@ -144,8 +161,9 @@ function manageIncident(body, row) {
     const message = note.value.trim();
     if (!message) return;
     const timestamp = new Date().toISOString();
-    const owner = summary === "Claim incident" || summary === "Reopen incident" ? "demo-admin" : current.owner;
-    incidentHandling.set(identity, { status: action.value, owner, updatedAt: timestamp, notes: [...current.notes, timestamp + " · demo-admin · " + summary + " · " + message] });
+    const handoff = action.value.startsWith("handoff:");
+    const owner = handoff ? action.value.slice(8) : summary === "Claim incident" || summary === "Reopen incident" ? "demo-admin" : current.owner;
+    incidentHandling.set(identity, { status: handoff ? "In progress" : action.value, owner, updatedAt: timestamp, notes: [...current.notes, timestamp + " · demo-admin · " + summary + " · " + message] });
     audit(summary, row[0], message);
     refreshIncidents();
     render("Demo incident updated.");
@@ -488,6 +506,7 @@ function directory(key, params) {
     ownerFilter.setAttribute("aria-label", "Filter by owner");
     ownerFilter.add(new Option("All owners", ""));
     ownerFilter.add(new Option("Assigned to me", "demo-admin"));
+    ownerFilter.add(new Option("On-call operator", "demo-operator"));
     ownerFilter.add(new Option("No owner", "—"));
     controls.append(handling, ownerFilter);
   }
@@ -687,7 +706,7 @@ function render(message = "") {
 document.querySelector("#reset").addEventListener("click", () => {
   openDialog("Reset demo?", element("p", "This clears changes made during this preview session."), () => {
     state.tables = structuredClone(datasets);
-    incidentHandling.clear();
+    seedIncidentHandling();
     refreshIncidents();
     state.settings = structuredClone(presets);
     render("Demo reset.");
