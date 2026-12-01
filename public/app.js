@@ -66,11 +66,34 @@ function badge(value) {
   return element("span", value, "badge " + tone);
 }
 
+function filteredLink(key, label, query, field) {
+  const anchor = link(key, label);
+  const params = new URLSearchParams({ q: String(query) });
+  if (field) params.set("field", field);
+  anchor.href = "#" + key + "?" + params;
+  return anchor;
+}
+
 function recordDetails(key, row) {
   const { fields } = state.tables[key];
+  const body = element("div");
   const detail = element("dl");
   for (const [index, field] of fields.entries()) detail.append(element("dt", field), element("dd", format(row[index])));
-  openDialog(String(row[0]), detail);
+  body.append(detail);
+  const community = key === "communities" || key === "bans" ? row[0] : key === "channels" ? row[1] : null;
+  if (community) {
+    const related = element("div", undefined, "related");
+    related.append(element("h3", "Related records"));
+    if (key !== "communities") related.append(filteredLink("communities", "View community", community, "Community"));
+    if (key !== "channels") related.append(filteredLink("channels", "View channels", community, "Community"));
+    if (key !== "bans") related.append(filteredLink("bans", "View community bans", community, "Community"));
+    related.append(filteredLink("audit", "View audit activity", community));
+    related.addEventListener("click", event => {
+      if (event.target.closest("a")) dialog.close();
+    });
+    body.append(related);
+  }
+  openDialog(String(row[0]), body);
 }
 
 function tableFor(key, rows, details = true) {
@@ -215,7 +238,7 @@ function managementForm(key) {
   return panel;
 }
 
-function directory(key) {
+function directory(key, params) {
   const panel = element("section", undefined, "panel");
   const toolbar = element("div", undefined, "toolbar");
   const controls = element("div", undefined, "filters");
@@ -225,6 +248,8 @@ function directory(key) {
   const count = element("span", undefined, "count");
   count.setAttribute("aria-live", "polite");
   const { fields, rows } = state.tables[key];
+  search.value = params.get("q") ?? "";
+  let relatedField = fields.indexOf(params.get("field"));
   const statusIndex = fields.indexOf("Status");
   const status = element("select");
   status.setAttribute("aria-label", "Filter by status");
@@ -263,7 +288,11 @@ function directory(key) {
     const query = search.value.trim().toLowerCase();
     const matches = rows.filter(row =>
       (!status.value || row[statusIndex] === status.value) &&
-      row.some(value => String(value).toLowerCase().includes(query))
+      (
+        relatedField >= 0
+          ? String(row[relatedField]).toLowerCase() === query
+          : row.some(value => String(value).toLowerCase().includes(query))
+      )
     );
     if (sort.value) {
       const [index, direction] = sort.value.split(":");
@@ -289,7 +318,7 @@ function directory(key) {
     next.disabled = page === total;
   }
   function resetPage() { page = 1; filter(); }
-  search.addEventListener("input", resetPage);
+  search.addEventListener("input", () => { relatedField = -1; resetPage(); });
   status.addEventListener("change", resetPage);
   sort.addEventListener("change", resetPage);
   size.addEventListener("change", () => { pageSize = Number(size.value); resetPage(); });
@@ -316,18 +345,23 @@ function globalSearch() {
     const term = input.value.trim().toLowerCase();
     results.replaceChildren();
     for (const [key, name] of Object.entries(labels)) {
-      if (!term || name.toLowerCase().includes(term)) results.append(link(key));
-      if (!term || !state.tables[key]) continue;
-      for (const row of state.tables[key].rows) {
-        if (!row.some(value => String(value).toLowerCase().includes(term))) continue;
-        const entry = element("button", name + " / " + row[0], "text-button");
+      const matchesPage = !term || name.toLowerCase().includes(term);
+      const dataset = state.tables[key];
+      const section = element("section", undefined, "result-group");
+      const matches = term && dataset
+        ? dataset.rows.filter(row => row.some(value => String(value).toLowerCase().includes(term)))
+        : [];
+      if (matchesPage || matches.length) section.append(link(key));
+      for (const row of matches.slice(0, 3)) {
+        const entry = element("button", String(row[0]), "text-button");
         entry.addEventListener("click", () => {
           dialog.addEventListener("close", () => recordDetails(key, row), { once: true });
           dialog.close();
         });
-        results.append(entry);
-        if (results.childElementCount >= 25) return;
+        section.append(entry);
       }
+      if (matches.length > 3) section.append(filteredLink(key, "View all " + format(matches.length) + " matches", term));
+      if (section.childElementCount) results.append(section);
     }
     if (!results.childElementCount) results.append(element("p", "No matches."));
   }
@@ -386,7 +420,7 @@ function settings() {
 }
 
 function render(message = "") {
-  const route = location.hash.slice(1);
+  const [route, query] = location.hash.slice(1).split("?", 2);
   const key = Object.hasOwn(labels, route) ? route : "overview";
   document.querySelector("#breadcrumb").textContent = "Dashboard / " + labels[key];
   document.querySelector("#title").textContent = labels[key];
@@ -402,7 +436,7 @@ function render(message = "") {
   view.replaceChildren();
   if (key === "overview") overview();
   else if (key === "settings") settings();
-  else directory(key);
+  else directory(key, new URLSearchParams(query));
 }
 
 document.querySelector("#reset").addEventListener("click", () => {
