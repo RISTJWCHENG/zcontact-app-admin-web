@@ -113,3 +113,7 @@ button:disabled { opacity: .5; cursor: default; }
 .result-group:last-child { border-bottom: 0; }
 .result-group > a:first-child { font-weight: 700; }
 .result-group > button { font-weight: 500; }
+
+.filter-scope { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; flex-wrap: wrap; }
+.filter-scope[hidden] { display: none; }
+.filter-scope span { border-radius: 6px; padding: 5px 8px; background: #eeebff; color: var(--purple); }
