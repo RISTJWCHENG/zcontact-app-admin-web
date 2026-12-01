@@ -100,3 +100,5 @@ button:disabled { opacity: .5; cursor: default; }
 .search-results { display: grid; gap: 4px; max-height: 45vh; overflow: auto; }
 .search-results a, .search-results button { text-align: left; padding: 6px; border-radius: 6px; }
 .search-results a:hover, .search-results button:hover { background: #eeebff; }
+
+.danger { color: #96263a; background: #ffe8ec; }
