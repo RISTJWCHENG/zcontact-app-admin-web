@@ -684,8 +684,31 @@ function settings() {
   chat.append(header, channel, presence, thread, receipt, requests);
   preview.append(chat);
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+  const save = element("button", "Save demo presets", "primary");
+  const discard = element("button", "Discard changes", "secondary");
+  discard.type = "button";
+  const indicator = element("span", "", "preset-change-count");
+  indicator.setAttribute("role", "status");
+  const actions = element("div", undefined, "preset-actions");
+  actions.append(save, discard, indicator);
+  discard.addEventListener("click", () => {
+    for (const [group, field, input] of inputs) {
+      const value = state.settings[group][field];
+      if (input.type === "checkbox") input.checked = value;
+      else input.value = value;
+    }
+    refreshPreview();
+    notice.textContent = "Draft discarded.";
+  });
   function refreshPreview() {
     const draft = Object.fromEntries(inputs.map(([, field, input]) => [field, input.type === "checkbox" ? input.checked : input.value]));
+    const changes = inputs.filter(([group, field, input]) => {
+      const changed = (input.type === "checkbox" ? input.checked : input.value.trim()) !== state.settings[group][field];
+      input.closest("label").classList.toggle("preset-edited", changed);
+      return changed;
+    }).length;
+    save.disabled = discard.disabled = changes === 0;
+    indicator.textContent = changes ? changes + (changes === 1 ? " unsaved change" : " unsaved changes") : "No pending changes";
     const theme = draft["Default theme"];
     chat.classList.toggle("dark", theme === "Dark" || (theme === "System" && systemTheme.matches));
     chat.classList.toggle("compact", draft["Message density"] === "Compact");
@@ -700,9 +723,10 @@ function settings() {
   form.addEventListener("input", refreshPreview);
   form.addEventListener("change", refreshPreview);
   refreshPreview();
-  form.append(grid, element("button", "Save demo presets", "primary"), preview);
+  form.append(grid, actions, preview);
   form.addEventListener("submit", event => {
     event.preventDefault();
+    if (save.disabled) return;
     if (inputs.some(([, , input]) => input.type === "text" && !input.value.trim())) {
       notice.textContent = "Enter an app name.";
       return;
@@ -711,6 +735,7 @@ function settings() {
       state.settings[group][field] = input.type === "checkbox" ? input.checked : input.value.trim();
     }
     audit("Update app presets", "App appearance and defaults", "Preview settings");
+    refreshPreview();
     notice.textContent = "Demo presets saved.";
   });
   view.append(form);
