@@ -182,6 +182,85 @@ function tableFor(key, rows, details = true) {
   return wrap;
 }
 
+const sampleTraffic = [
+  ["Wed", 42, 64], ["Thu", 58, 75], ["Fri", 49, 68], ["Sat", 72, 94],
+  ["Sun", 61, 82], ["Mon", 84, 108], ["Tue", 91, 120]
+];
+
+function trafficChart() {
+  const panel = element("section", undefined, "panel traffic-chart");
+  const heading = element("div", undefined, "chart-heading");
+  const title = element("div");
+  title.append(element("h2", "Chat activity"), element("p", "Illustrative message volume · last 7 days"));
+  const period = element("select");
+  period.setAttribute("aria-label", "Traffic period");
+  period.add(new Option("Last 7 days", "7"));
+  period.add(new Option("Last 3 days", "3"));
+  heading.append(title, period);
+  const plot = element("div", undefined, "traffic-plot");
+  const detail = element("p", undefined, "chart-detail");
+  detail.setAttribute("aria-live", "polite");
+  const legend = element("div", undefined, "chart-key");
+  legend.append(element("span", "Direct messages", "direct-key"), element("span", "Community messages", "community-key"));
+  function update() {
+    plot.replaceChildren();
+    for (const [day, direct, community] of sampleTraffic.slice(-Number(period.value))) {
+      const button = element("button", undefined, "traffic-column");
+      button.type = "button";
+      button.setAttribute("aria-label", day + ": " + direct + " thousand direct, " + community + " thousand community messages");
+      const bars = element("span", undefined, "traffic-bars");
+      for (const [value, tone] of [[direct, "direct"], [community, "community"]]) {
+        const bar = element("span", undefined, tone);
+        bar.style.height = (value / 120 * 100) + "%";
+        bars.append(bar);
+      }
+      button.append(bars, element("span", day));
+      button.addEventListener("click", () => {
+        for (const item of plot.children) item.setAttribute("aria-pressed", String(item === button));
+        detail.textContent = day + " · " + direct + "k direct · " + community + "k community";
+      });
+      button.setAttribute("aria-pressed", "false");
+      plot.append(button);
+    }
+    plot.lastElementChild.click();
+  }
+  period.addEventListener("change", update);
+  panel.append(heading, plot, legend, detail);
+  update();
+  return panel;
+}
+
+function distributionChart(title, caption, buckets, key) {
+  const panel = element("section", undefined, "panel distribution");
+  panel.append(element("h2", title), element("p", caption));
+  const total = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
+  const graphic = element("div", undefined, "distribution-graphic");
+  const ring = element("div", undefined, "donut");
+  ring.setAttribute("aria-hidden", "true");
+  let offset = 0;
+  const segments = [];
+  for (const bucket of buckets) {
+    const end = offset + (total ? 100 * bucket.count / total : 0);
+    if (bucket.count) segments.push(bucket.color + " " + offset + "% " + end + "%");
+    offset = end;
+  }
+  if (segments.length) ring.style.background = "conic-gradient(" + segments.join(", ") + ")";
+  const center = element("span", undefined, "donut-center");
+  center.append(element("strong", format(total)), element("small", key === "incidents" ? "Alerts" : "Canisters"));
+  ring.append(center);
+  const list = element("div", undefined, "distribution-list");
+  for (const { name, count, color, field } of buckets) {
+    const entry = filteredLink(key, "", name, field);
+    const dot = element("span", undefined, "legend-dot");
+    dot.style.backgroundColor = color;
+    entry.append(dot, element("span", name), element("strong", format(count)));
+    list.append(entry);
+  }
+  graphic.append(ring, list);
+  panel.append(graphic);
+  return panel;
+}
+
 function overview() {
   const grid = element("div", undefined, "metrics");
   for (const [label, value, key] of [
@@ -237,7 +316,18 @@ function overview() {
     item.append(button, badge(row[2]), element("small", row[1] + " · " + row[3]));
     incidents.append(item);
   }
-  view.append(grid, panels, incidents, recent);
+  const charts = element("div", undefined, "chart-grid");
+  const critical = incidentRows.filter(row => row[2] === "Critical").length;
+  charts.append(trafficChart(), distributionChart("Alert severity", "Open alerts by severity", [
+    { name: "Critical", count: critical, color: "#cb4562", field: "Severity" },
+    { name: "Warning", count: incidentRows.length - critical, color: "#edab44", field: "Severity" }
+  ], "incidents"), distributionChart("Canister status", "Fleet health in the demo dataset", [
+    { name: "Healthy", count: canisters.length - attention.length, color: "#24a783", field: "Status" },
+    { name: "Low cycles", count: canisters.filter(row => row[4] === "Low cycles").length, color: "#edab44", field: "Status" },
+    { name: "Degraded", count: canisters.filter(row => row[4] === "Degraded").length, color: "#8170ea", field: "Status" },
+    { name: "Offline", count: canisters.filter(row => row[4] === "Offline").length, color: "#cb4562", field: "Status" }
+  ], "canisters"));
+  view.append(grid, charts, panels, incidents, recent);
 }
 
 function addLabel(form, title, input) {
