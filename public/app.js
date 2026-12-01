@@ -5,13 +5,13 @@ import { adminClient } from "./admin-client.js";
 const demo = mode === "demo";
 const client = demo ? demoClient : adminClient;
 const pages = {
-  shards: ["分片监控", "查看聊天分片的运行状态、负载和待处理队列。", [["分片", "name"], ["状态", "status"], ["负载", "load", "%"], ["排队请求", "queue"]]],
-  archives: ["归档状态", "查看各归档分片的处理状态、记录数和最近更新时间。", [["归档分片", "name"], ["状态", "status"], ["已归档记录", "records"], ["更新时间", "updatedAt"]]],
-  quotas: ["配额管理", "查看并更新业务范围的配额上限。", [["业务范围", "scope"], ["上限", "limit"]]],
-  bans: ["封禁管理", "查看当前封禁记录，按 Principal 提交封禁或解封。", [["Principal", "principal"], ["封禁原因", "reason"], ["更新时间", "updatedAt"]]],
-  audit: ["审计日志", "查看已记录的管理操作、操作者与原因。", [["操作", "action"], ["目标", "target"], ["操作者", "actor"], ["原因", "reason"], ["时间", "updatedAt"]]]
+  shards: ["Shard Monitoring", "Monitor shard health, utilization, and queued requests.", [["Shard", "name"], ["Status", "status"], ["Load", "load", "%"], ["Queued requests", "queue"]]],
+  archives: ["Archives", "Track archived records, processing status, and recent activity.", [["Archive shard", "name"], ["Status", "status"], ["Archived records", "records"], ["Last updated", "updatedAt"]]],
+  quotas: ["Quotas", "Review and update quota limits by scope.", [["Scope", "scope"], ["Limit", "limit"]]],
+  bans: ["Bans", "Review active bans and manage access by user principal.", [["Principal", "principal"], ["Ban reason", "reason"], ["Last updated", "updatedAt"]]],
+  audit: ["Audit Log", "Review administrative actions, actors, and reasons.", [["Action", "action"], ["Target", "target"], ["Actor", "actor"], ["Reason", "reason"], ["Time", "updatedAt"]]]
 };
-const actionNames = { setQuota: "更新配额", ban: "封禁账户", unban: "解除封禁" };
+const actionNames = { setQuota: "Set quota", ban: "Ban account", unban: "Lift ban" };
 const byId = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll("[data-tab]")];
 const sessionButton = byId("session");
@@ -19,7 +19,7 @@ const refresh = byId("refresh");
 const view = byId("view");
 const notice = byId("notice");
 const dialog = byId("confirm");
-const formatDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const formatDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 let current = "shards";
 let generation = 0;
 let busy = false;
@@ -33,9 +33,9 @@ function el(tag, value, className) {
 
 function renderTable(rows, columns, title) {
   const panel = el("section", undefined, "panel");
-  panel.append(el("h2", title + "明细"));
+  panel.append(el("h2", title + " details"));
   if (!rows.length) {
-    panel.append(el("p", "暂无记录。"));
+    panel.append(el("p", "No records yet."));
     return panel;
   }
   const wrap = el("div", undefined, "table-wrap");
@@ -53,14 +53,14 @@ function renderTable(rows, columns, title) {
       const cell = tr.insertCell();
       const value = row[key];
       if (key === "status") {
-        const warning = /偏高|异常|失败|离线/.test(value);
+        const warning = /High load|Degraded|Failed|Offline/.test(value);
         cell.append(el("span", value, warning ? "pill warn" : "pill"));
       } else if (key === "updatedAt" && value && !Number.isNaN(Date.parse(value))) {
         cell.textContent = formatDate.format(new Date(value)) + " UTC";
       } else if (key === "action") {
         cell.textContent = actionNames[value] ?? value;
       } else {
-        cell.textContent = value == null ? "—" : value.toLocaleString("zh-CN") + suffix;
+        cell.textContent = value == null ? "—" : value.toLocaleString("en-US") + suffix;
       }
     }
   }
@@ -72,13 +72,13 @@ function renderTable(rows, columns, title) {
 function renderMetrics(rows) {
   const grid = el("div", undefined, "metrics");
   const measures = [
-    ["聊天分片", rows.length],
-    ["状态正常", rows.filter(row => row.status === "正常").length],
-    ["排队请求", rows.reduce((total, row) => total + row.queue, 0)]
+    ["Chat shards", rows.length],
+    ["Healthy", rows.filter(row => row.status === "Healthy").length],
+    ["Queued requests", rows.reduce((total, row) => total + row.queue, 0)]
   ];
   for (const [label, value] of measures) {
     const card = el("div", undefined, "card");
-    card.append(el("small", label), el("strong", value.toLocaleString("zh-CN")));
+    card.append(el("small", label), el("strong", value.toLocaleString("en-US")));
     grid.append(card);
   }
   return grid;
@@ -98,11 +98,11 @@ function field(form, label, name, type = "text") {
 function renderForm(tab) {
   const quota = tab === "quotas";
   const panel = el("section", undefined, "panel");
-  panel.append(el("h2", quota ? "更新配额" : "提交封禁操作"));
+  panel.append(el("h2", quota ? "Set quota" : "Manage account access"));
   const form = el("form", undefined, "management");
   const action = el("select");
   if (!quota) {
-    const label = el("label", "操作");
+    const label = el("label", "Action");
     for (const key of ["ban", "unban"]) {
       const option = el("option", actionNames[key]);
       option.value = key;
@@ -111,10 +111,10 @@ function renderForm(tab) {
     label.append(action);
     form.append(label);
   }
-  const target = field(form, quota ? "业务范围" : "Principal", "target");
-  const limit = quota ? field(form, "配额上限", "limit", "number") : null;
-  const reason = field(form, "操作原因", "reason");
-  const submit = el("button", "检查并确认", "primary");
+  const target = field(form, quota ? "Scope" : "Principal", "target");
+  const limit = quota ? field(form, "Quota limit", "limit", "number") : null;
+  const reason = field(form, "Reason", "reason");
+  const submit = el("button", "Review action", "primary");
   form.append(submit);
   panel.append(form);
   form.addEventListener("submit", async event => {
@@ -124,10 +124,10 @@ function renderForm(tab) {
     const data = { target: target.value.trim(), reason: reason.value.trim() };
     if (quota) data.limit = limit.valueAsNumber;
     if (!data.target || !data.reason || (quota && (!Number.isSafeInteger(data.limit) || data.limit < 0))) {
-      notice.textContent = "请填写有效的目标、操作原因和适用的配额。";
+      notice.textContent = "Enter a valid target, reason, and quota where applicable.";
       return;
     }
-    byId("operation").textContent = [actionNames[command], data.target, quota ? "上限 " + data.limit : "", "原因：" + data.reason].filter(Boolean).join(" · ");
+    byId("operation").textContent = [actionNames[command], data.target, quota ? "Limit " + data.limit : "", "Reason: " + data.reason].filter(Boolean).join(" · ");
     dialog.returnValue = "cancel";
     dialog.showModal();
     await new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
@@ -137,12 +137,12 @@ function renderForm(tab) {
     refresh.disabled = true;
     sessionButton.disabled = true;
     tabs.forEach(button => { button.disabled = true; });
-    notice.textContent = "正在提交操作…";
+    notice.textContent = "Submitting action…";
     try {
       await client.mutate(command, data);
-      await load(demo ? "演示操作已记录。" : "管理操作已提交。");
+      await load(demo ? "Demo action recorded." : "Admin action submitted.");
     } catch (error) {
-      notice.textContent = demo ? error.message : "操作结果未能确认。请查看审计日志，再决定是否重试。";
+      notice.textContent = demo ? error.message : "The outcome could not be confirmed. Check the audit log before retrying.";
     } finally {
       busy = false;
       submit.disabled = false;
@@ -165,22 +165,22 @@ async function load(message = "") {
     else button.removeAttribute("aria-current");
   });
   view.replaceChildren();
-  byId("mode").textContent = demo ? "演示数据 · 刷新页面后重置" : "ICP 管理端";
+  byId("mode").textContent = demo ? "Demo data · Resets on reload" : "ICP Admin";
   sessionButton.hidden = !client || demo;
   refresh.hidden = !client;
   if (!client) {
-    notice.textContent = "尚未连接 zcontact-app-admin。当前部署不提供管理数据或操作。";
+    notice.textContent = "The admin backend is not configured.";
     return;
   }
-  notice.textContent = "正在读取…";
+  notice.textContent = "Loading…";
   sessionButton.disabled = true;
   try {
     const session = await client.session();
     if (request !== generation) return;
-    sessionButton.textContent = session ? "退出登录" : "管理员登录";
+    sessionButton.textContent = session ? "Sign out" : "Admin sign-in";
     sessionButton.disabled = busy || demo;
     if (!session?.isAdmin) {
-      notice.textContent = session ? "此身份没有管理员权限。" : "请使用管理员身份登录。";
+      notice.textContent = session ? "This identity does not have admin access." : "Sign in with an administrator identity.";
       return;
     }
     const rows = await client.list(tab);
@@ -191,9 +191,9 @@ async function load(message = "") {
     notice.textContent = message;
   } catch {
     if (request === generation) {
-      sessionButton.textContent = "退出会话";
+      sessionButton.textContent = "Sign out";
       sessionButton.disabled = busy || demo;
-      notice.textContent = [message, "读取失败。请刷新重试。"].filter(Boolean).join(" ");
+      notice.textContent = [message, "Data could not be loaded. Try refreshing."].filter(Boolean).join(" ");
     }
   }
 }
@@ -209,7 +209,7 @@ sessionButton.addEventListener("click", async () => {
     else await client.login();
     if (revision === sessionRevision) await load();
   } catch {
-    if (revision === sessionRevision) await load("登录状态未能更新。");
+    if (revision === sessionRevision) await load("The session could not be updated.");
   }
 });
 refresh.addEventListener("click", () => load());
