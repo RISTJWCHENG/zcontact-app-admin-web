@@ -197,3 +197,29 @@ button:disabled { opacity: .5; cursor: default; }
   .bar-row { grid-template-columns: minmax(66px, 86px) minmax(24px, 1fr) 34px auto; }
   .distribution-list a { min-height: 40px; }
 }
+
+/* Align dashboard navigation, metrics, and chart controls. */
+.topbar { padding-inline: max(clamp(16px, 4vw, 52px), calc((100% - 1436px) / 2)); }
+.top-actions #search { min-height: 40px; }
+.top-actions #reset { border-radius: 7px; padding-inline: 8px; }
+.top-actions #reset:hover { background: #f0eef9; color: var(--purple); }
+.metrics .metric { padding: 16px 19px; }
+.metric strong { margin: 4px 0 5px; }
+.metric small { display: inline-block; margin-top: 2px; }
+.chart-heading select { min-height: 38px; }
+.traffic-plot { background: repeating-linear-gradient(to top, #e1e2ee 0 1px, transparent 1px 27.5px) left top / 100% 110px no-repeat; }
+.traffic-bars { background: none; }
+.traffic-column:hover, .traffic-column[aria-pressed="true"] { background: #b7aaff30; }
+.distribution { container-type: inline-size; }
+@container (min-width: 290px) {
+  .distribution-graphic { grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 12px; }
+}
+@media (min-width: 701px) {
+  .sidebar { overflow: hidden; }
+  .sidebar .brand, .sidebar .workspace { flex-shrink: 0; }
+  .sidebar nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (max-width: 470px) {
+  .chart-heading { flex-wrap: wrap; }
+  .top-actions { gap: 7px; }
+}
