@@ -101,3 +101,37 @@ datasets.audit.rows.push(
   ["Report archive failure", "Inbox 08", "demo-monitor", "Sample archive job timed out", "Nov 29, 2026"],
   ["Review restriction", "Amsterdam Hub", "demo-moderator", "Sample moderation case", "Nov 28, 2026"]
 );
+
+// A larger deterministic directory exercises pagination, filtering, and lookup.
+const largeCommunities = 600;
+const usersPerCommunity = 20;
+for (let index = 0; index < largeCommunities; index++) {
+  const region = regions[index % regions.length];
+  const number = String(index + 1).padStart(3, "0");
+  const community = region + " Network " + number;
+  datasets.communities.rows.push([community, "demo-network-" + number, usersPerCommunity, 8, index % 9 === 0 ? "Private" : "Active"]);
+  for (let member = 0; member < usersPerCommunity; member++) {
+    const id = String(20001 + index * usersPerCommunity + member);
+    const name = "Network Member " + id;
+    const principal = "demo-principal-" + id;
+    const status = member === 19 && index % 17 === 0 ? "Suspended" : member === 18 && index % 11 === 0 ? "Restricted" : "Active";
+    datasets.users.rows.push([name, principal, member === 0 ? "Moderator" : "Member", status, "Nov " + String(1 + index % 30) + ", 2026"]);
+    if (member < 2) datasets.groups.rows.push([community + (member ? " Working Group" : " Organizers"), name, member ? 8 : 12, "Private", "Active"]);
+    if (status !== "Active") datasets.bans.rows.push([community, principal, "Sample community moderation case", "Active"]);
+  }
+  for (const [channel, visibility] of [
+    ["announcements", "Public"], ["general", "Public"], ["support", "Members"], ["events", "Members"],
+    ["feedback", "Members"], ["localization", "Members"], ["resources", "Members"], ["moderation", "Moderators"]
+  ]) datasets.channels.rows.push(["# " + channel, community, "Text", visibility, "Active"]);
+  if (index % 10 === 0) {
+    const queue = "Regional shard " + number;
+    const used = Math.round(5000 * (20 + index % 79) / 100);
+    const percentage = Math.round(used / 50);
+    datasets.shards.rows.push([queue, used, 5000, percentage + "%", percentage >= 90 ? "High load" : "Healthy"]);
+    datasets.archives.rows.push(["Daily snapshot " + number, queue, 5000 + index * 71, "Nov " + String(1 + index % 30) + ", 2026", index % 70 === 0 ? "Failed" : index % 30 === 0 ? "Queued" : "Verified"]);
+    datasets.canisters.rows.push([queue, "demo-canister-" + number, (20 + index / 5).toFixed(1) + " MB", (0.25 + index / 240).toFixed(2) + " T", index % 70 === 0 ? "Low cycles" : "Healthy"]);
+    const quotaUsage = 200 + index * 2;
+    datasets.quotas.rows.push([community, quotaUsage, 1000, "MB", quotaUsage > 1000 ? "Over limit" : quotaUsage >= 850 ? "Near limit" : "Healthy"]);
+  }
+  datasets.audit.rows.push(["Review community settings", community, "demo-operator-" + String(index % 12 + 1), "Synthetic operations event", "Nov " + String(30 - index % 30) + ", 2026"]);
+}
