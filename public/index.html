@@ -1,38 +1,38 @@
 <!doctype html>
-<html lang="zh-Hans">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>zcontact 管理控制台</title>
+<title>zcontact Admin Console</title>
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./app.js"></script>
 </head>
 <body>
 <aside>
   <div class="brand"><span>z</span> zcontact</div>
-  <div class="side-label">管理控制台</div>
-  <nav aria-label="管理页面">
-    <button data-tab="shards">分片监控</button>
-    <button data-tab="archives">归档状态</button>
-    <button data-tab="quotas">配额管理</button>
-    <button data-tab="bans">封禁管理</button>
-    <button data-tab="audit">审计日志</button>
+  <div class="side-label">Admin Console</div>
+  <nav aria-label="Admin navigation">
+    <button data-tab="shards">Shard Monitoring</button>
+    <button data-tab="archives">Archives</button>
+    <button data-tab="quotas">Quotas</button>
+    <button data-tab="bans">Bans</button>
+    <button data-tab="audit">Audit Log</button>
   </nav>
   <div class="side-foot">Internet Computer</div>
 </aside>
 <main>
-<header><div class="breadcrumb">zcontact / 管理控制台</div><div class="session"><span id="mode"></span><button id="session" type="button"></button></div></header>
+<header><div class="breadcrumb">zcontact / Admin Console</div><div class="session"><span id="mode"></span><button id="session" type="button"></button></div></header>
 <section class="content">
-  <div class="page-head"><div><h1 id="title"></h1><p id="subtitle"></p></div><button id="refresh" type="button" class="secondary">刷新数据</button></div>
+  <div class="page-head"><div><h1 id="title"></h1><p id="subtitle"></p></div><button id="refresh" type="button" class="secondary">Refresh</button></div>
   <p id="notice" role="status" aria-live="polite"></p>
   <div id="view"></div>
 </section>
 </main>
 <dialog id="confirm">
   <form method="dialog">
-    <h2>确认管理操作</h2>
+    <h2>Confirm admin action</h2>
     <p id="operation"></p>
-    <div class="actions"><button value="cancel" autofocus>取消</button><button value="confirm" class="primary">确认提交</button></div>
+    <div class="actions"><button value="cancel" autofocus>Cancel</button><button value="confirm" class="primary">Submit action</button></div>
   </form>
 </dialog>
 </body>
