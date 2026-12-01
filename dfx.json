@@ -1,0 +1,8 @@
+{
+  "canisters": {
+    "zcontact-app-admin-web": {
+      "type": "assets",
+      "source": ["public"]
+    }
+  }
+}
