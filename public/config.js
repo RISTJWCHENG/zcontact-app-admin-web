@@ -1,1 +1,1 @@
-export const mode = "live";
+export const mode = "demo";
