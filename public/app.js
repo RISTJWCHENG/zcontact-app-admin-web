@@ -3,8 +3,8 @@ import { datasets, incidentDetails, presets } from "./demo.js";
 const groups = {
   Workspace: { overview: "Overview", settings: "App Presets" },
   Directory: { users: "Users", groups: "Groups", communities: "Communities", channels: "Channels" },
-  Infrastructure: { incidents: "Operational Alerts", canisters: "Canisters", shards: "Shards", archives: "Archives", quotas: "Quotas" },
-  Governance: { security: "Security & Access", bans: "Community Bans", audit: "Audit Log" }
+  Operations: { incidents: "Operational Alerts", canisters: "Canisters", shards: "Shards", archives: "Archives", quotas: "Quotas" },
+  "Moderation & Access": { bans: "Community Bans", security: "Roles & Permissions", audit: "Audit Log" }
 };
 const labels = Object.assign({}, ...Object.values(groups));
 const state = { tables: structuredClone(datasets), settings: structuredClone(presets) };
@@ -741,7 +741,55 @@ function settings() {
   view.append(form);
 }
 
+const accountToggle = document.querySelector("#login-toggle");
+const avatar = document.querySelector("#avatar");
+const photo = document.querySelector("#photo");
+let demoSignedIn = sessionStorage.getItem("demo-session") !== "signed-out";
+let photoUrl;
+avatar.addEventListener("click", () => photo.click());
+photo.addEventListener("change", () => {
+  const file = photo.files[0];
+  photo.value = "";
+  if (!file || !demoSignedIn) return;
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    notice.textContent = "Choose a PNG, JPEG or WebP under 5 MB.";
+    return;
+  }
+  if (photoUrl) URL.revokeObjectURL(photoUrl);
+  photoUrl = URL.createObjectURL(file);
+  const image = avatar.querySelector("img");
+  image.src = photoUrl;
+  image.hidden = false;
+  avatar.querySelector("span").hidden = true;
+});
+accountToggle.addEventListener("click", () => {
+  demoSignedIn = !demoSignedIn;
+  sessionStorage.setItem("demo-session", demoSignedIn ? "signed-in" : "signed-out");
+  if (!demoSignedIn && photoUrl) {
+    URL.revokeObjectURL(photoUrl);
+    photoUrl = undefined;
+    const image = avatar.querySelector("img");
+    image.hidden = true;
+    image.removeAttribute("src");
+    avatar.querySelector("span").hidden = false;
+  }
+  render();
+});
 function render(message = "") {
+  accountToggle.textContent = demoSignedIn ? "Log out" : "Log in";
+  avatar.disabled = !demoSignedIn;
+  nav.hidden = !demoSignedIn;
+  document.querySelector("#search").hidden = !demoSignedIn;
+  document.querySelector("#reset").hidden = !demoSignedIn;
+  document.querySelector("#account-name").textContent = demoSignedIn ? "Demo admin" : "Guest";
+  if (!demoSignedIn) {
+    document.querySelector("#title").textContent = "Signed out";
+    document.querySelector("#breadcrumb").textContent = "Dashboard";
+    document.querySelector("#subtitle").textContent = "Log in to reopen the demo workspace.";
+    view.replaceChildren();
+    notice.textContent = "";
+    return;
+  }
   const [route, query] = location.hash.slice(1).split("?", 2);
   const key = Object.hasOwn(labels, route) ? route : "overview";
   document.querySelector("#breadcrumb").textContent = "Dashboard / " + labels[key];
