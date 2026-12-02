@@ -268,22 +268,105 @@ const activityMetrics = {
   }
 };
 
+const activityIconPaths = {
+  metric: "M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4",
+  calendar: "M3 5h14v12H3zM6 3v4m8-4v4M3 9h14",
+  curve: "M2 14c4 0 3-9 7-9s3 9 9 1",
+  area: "M2 15V12c4 0 4-7 8-7s3 5 8-2v12z",
+  bars: "M4 16v-6m6 6V4m6 12V8",
+  chevron: "m6 8 4 4 4-4",
+  check: "m4 10 4 4 8-8"
+};
+
+function activityIcon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(svg.namespaceURI, "path");
+  path.setAttribute("d", activityIconPaths[name]);
+  svg.append(path);
+  return svg;
+}
+
+document.addEventListener("pointerdown", event => {
+  for (const menu of document.querySelectorAll(".activity-menu[open]")) {
+    if (!menu.contains(event.target)) menu.open = false;
+  }
+});
+
 function trafficChart() {
   const panel = element("section", undefined, "panel traffic-chart");
   const heading = element("div", undefined, "chart-heading");
   const title = element("div");
   title.append(element("h2", "Chat activity"), element("p", "Simulated daily activity"));
   const controls = element("div", undefined, "activity-controls");
-  function selector(label, options) {
-    const select = element("select");
-    select.setAttribute("aria-label", label);
-    for (const [value, name] of options) select.add(new Option(name, value));
-    controls.append(select);
-    return select;
+  function selector(label, icon, options) {
+    const menu = element("details", undefined, "activity-menu");
+    const trigger = element("summary");
+    const current = element("span", options[0][1]);
+    trigger.append(activityIcon(icon), current, activityIcon("chevron"));
+    const list = element("div", undefined, "activity-options");
+    list.append(element("small", label));
+    let selected = options[0][0];
+    for (const [value, name, hint] of options) {
+      const row = element("button");
+      row.type = "button";
+      row.setAttribute("aria-pressed", String(value === selected));
+      const copy = element("span");
+      copy.append(element("strong", name), element("small", hint));
+      row.append(copy, activityIcon("check"));
+      row.addEventListener("click", () => {
+        selected = value;
+        current.textContent = name;
+        trigger.setAttribute("aria-label", label + ": " + name);
+        for (const other of list.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === row));
+        menu.open = false;
+        trigger.focus();
+        update();
+      });
+      list.append(row);
+    }
+    trigger.setAttribute("aria-label", label + ": " + current.textContent);
+    menu.append(trigger, list);
+    menu.addEventListener("keydown", event => {
+      if (event.key === "Escape" && menu.open) {
+        menu.open = false;
+        trigger.focus();
+      }
+    });
+    menu.addEventListener("focusout", event => {
+      if (!menu.contains(event.relatedTarget)) menu.open = false;
+    });
+    controls.append(menu);
+    return () => selected;
   }
-  const metric = selector("Activity metric", Object.entries(activityMetrics).map(([key, item]) => [key, item.title]));
-  const view = selector("Chart type", [["curve","Curve"],["area","Area"],["bars","Bars"]]);
-  const period = selector("Traffic period", [["7","Last 7 days"],["3","Last 3 days"]]);
+  const metric = selector("Metric", "metric", [
+    ["messages", activityMetrics.messages.title, "Direct and community messages"],
+    ["users", activityMetrics.users.title, "Daily users and message senders"],
+    ["latency", activityMetrics.latency.title, "Median and p95 delivery time"]
+  ]);
+  let chartType = "curve";
+  const modes = element("div", undefined, "activity-modes");
+  modes.setAttribute("role", "group");
+  modes.setAttribute("aria-label", "Chart type");
+  for (const [key, name] of [["curve","Curve"],["area","Area"],["bars","Bars"]]) {
+    const button = element("button");
+    button.type = "button";
+    button.title = name;
+    button.setAttribute("aria-label", name + " chart");
+    button.setAttribute("aria-pressed", String(key === chartType));
+    button.append(activityIcon(key));
+    button.addEventListener("click", () => {
+      chartType = key;
+      for (const item of modes.children) item.setAttribute("aria-pressed", String(item === button));
+      update();
+    });
+    modes.append(button);
+  }
+  controls.append(modes);
+  const period = selector("Date range", "calendar", [
+    ["7", "Last 7 days", "Full week"], ["3", "Last 3 days", "Most recent days"]
+  ]);
   heading.append(title, controls);
   const summary = element("div", undefined, "traffic-summary");
   const frame = element("div", undefined, "activity-frame");
@@ -307,20 +390,20 @@ function trafficChart() {
     return node;
   }
   function update() {
-    const data = activityMetrics[metric.value];
+    const data = activityMetrics[metric()];
     const names = ["Wed","Thu","Fri","Sat","Sun","Mon","Tue"];
-    const start = names.length - Number(period.value);
+    const start = names.length - Number(period());
     const rows = data.values.slice(start);
     const n = rows.length;
     const last = rows[n - 1];
     selected = Math.max(start, selected);
     let stats;
-    if (metric.value === "messages") {
+    if (metric() === "messages") {
       const totals = rows.map(([a,b]) => a+b);
       const total = totals.reduce((a,b) => a+b, 0);
       const peak = Math.max(...totals);
       stats = [["Total messages", format(total)], ["Daily average", format(Math.round(total/n))], ["Peak day", names[start + totals.indexOf(peak)] + " · " + format(peak)]];
-    } else if (metric.value === "users") {
+    } else if (metric() === "users") {
       stats = [["Average daily users", format(Math.round(rows.reduce((sum,r) => sum+r[0],0)/n))], ["Peak daily users", format(Math.max(...rows.map(r => r[0])))], ["Latest sender share", (100*last[1]/last[0]).toFixed(1)+"%"]];
     } else {
       stats = [["Latest median", last[0]+" ms"], ["Latest p95", last[1]+" ms"], ["Highest daily p95", Math.max(...rows.map(r => r[1]))+" ms"]];
@@ -341,7 +424,7 @@ function trafficChart() {
     const step = 700/n;
     for (const [series,color] of ["#5847bd","#9383e4"].entries()) {
       const points = rows.map((row,i) => [(i+0.5)*step,160-row[series]/data.ceiling*160]);
-      if (view.value === "bars") {
+      if (chartType === "bars") {
         for (const [x,y] of points) shape("rect",{x:x+(series-1)*step*.21,y,width:step*.19,height:160-y,rx:2,fill:color});
       } else {
         let path = "M"+points[0].join(" ");
@@ -350,7 +433,7 @@ function trafficChart() {
           const mid = x-step/2;
           path += " C"+mid+" "+points[i-1][1]+" "+mid+" "+y+" "+x+" "+y;
         }
-        if (view.value === "area") shape("path",{d:path+" V160 H"+points[0][0]+" Z",fill:color,opacity:.18});
+        if (chartType === "area") shape("path",{d:path+" V160 H"+points[0][0]+" Z",fill:color,opacity:.18});
         shape("path",{d:path,stroke:color,fill:"none","stroke-width":3,"vector-effect":"non-scaling-stroke"});
       }
     }
@@ -371,7 +454,6 @@ function trafficChart() {
     }
     inspect(selected);
   }
-  controls.addEventListener("change", update);
   panel.append(heading, summary, frame, legend, detail);
   update();
   return panel;
