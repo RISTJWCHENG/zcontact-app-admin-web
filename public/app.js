@@ -250,68 +250,128 @@ function tableFor(key, rows, details = true) {
   return wrap;
 }
 
-const sampleTraffic = [
-  ["Wed", 42, 64], ["Thu", 58, 75], ["Fri", 49, 68], ["Sat", 72, 94],
-  ["Sun", 61, 82], ["Mon", 84, 108], ["Tue", 91, 120]
-];
+const activityMetrics = {
+  messages: {
+    title: "Message volume", series: ["Direct messages", "Community messages"],
+    values: [[42000,64000],[58000,75000],[49000,68000],[72000,94000],[61000,82000],[84000,108000],[91000,120000]],
+    ceiling: 120000, unit: "messages"
+  },
+  users: {
+    title: "Active users", series: ["Daily active users", "Message senders"],
+    values: [[6200,3100],[7100,3800],[6700,3400],[8400,4200],[7600,3900],[9200,5100],[9800,5600]],
+    ceiling: 10000, unit: "users"
+  },
+  latency: {
+    title: "Delivery latency", series: ["Median (p50)", "Slow deliveries (p95)"],
+    values: [[120,310],[115,285],[130,350],[118,298],[110,264],[102,248],[98,232]],
+    ceiling: 400, unit: "ms"
+  }
+};
 
 function trafficChart() {
   const panel = element("section", undefined, "panel traffic-chart");
   const heading = element("div", undefined, "chart-heading");
   const title = element("div");
-  title.append(element("h2", "Chat activity"), element("p", "Simulated message volume"));
-  const period = element("select");
-  period.setAttribute("aria-label", "Traffic period");
-  period.add(new Option("Last 7 days", "7"));
-  period.add(new Option("Last 3 days", "3"));
-  heading.append(title, period);
-  const frame = element("div", undefined, "traffic-frame");
-  const axis = element("div", undefined, "traffic-axis");
-  axis.setAttribute("aria-hidden", "true");
-  for (const tick of ["120k", "90k", "60k", "30k", "0"]) axis.append(element("span", tick));
-  const plot = element("div", undefined, "traffic-plot");
+  title.append(element("h2", "Chat activity"), element("p", "Simulated daily activity"));
+  const controls = element("div", undefined, "activity-controls");
+  function selector(label, options) {
+    const select = element("select");
+    select.setAttribute("aria-label", label);
+    for (const [value, name] of options) select.add(new Option(name, value));
+    controls.append(select);
+    return select;
+  }
+  const metric = selector("Activity metric", Object.entries(activityMetrics).map(([key, item]) => [key, item.title]));
+  const view = selector("Chart type", [["curve","Curve"],["area","Area"],["bars","Bars"]]);
+  const period = selector("Traffic period", [["7","Last 7 days"],["3","Last 3 days"]]);
+  heading.append(title, controls);
+  const summary = element("div", undefined, "traffic-summary");
+  const frame = element("div", undefined, "activity-frame");
+  const axis = element("div", undefined, "activity-axis");
+  const plot = element("div", undefined, "activity-plot");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 700 160");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  const days = element("div", undefined, "activity-days");
+  plot.append(svg, days);
   frame.append(axis, plot);
+  const legend = element("div", undefined, "chart-key");
   const detail = element("p", undefined, "chart-detail");
   detail.setAttribute("aria-live", "polite");
-  const legend = element("div", undefined, "chart-key");
-  legend.append(element("span", "Direct messages", "direct-key"), element("span", "Community messages", "community-key"));
-  const summary = element("div", undefined, "traffic-summary");
+  let selected = 6;
+  function shape(tag, attrs) {
+    const node = document.createElementNS(svg.namespaceURI, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    svg.append(node);
+    return node;
+  }
   function update() {
-    const days = sampleTraffic.slice(-Number(period.value));
-    const total = days.reduce((sum, [, direct, community]) => sum + direct + community, 0);
-    const peak = days.reduce((best, day) => day[1] + day[2] > best[1] + best[2] ? day : best);
+    const data = activityMetrics[metric.value];
+    const names = ["Wed","Thu","Fri","Sat","Sun","Mon","Tue"];
+    const start = names.length - Number(period.value);
+    const rows = data.values.slice(start);
+    const n = rows.length;
+    const last = rows[n - 1];
+    selected = Math.max(start, selected);
+    let stats;
+    if (metric.value === "messages") {
+      const totals = rows.map(([a,b]) => a+b);
+      const total = totals.reduce((a,b) => a+b, 0);
+      const peak = Math.max(...totals);
+      stats = [["Total messages", format(total)], ["Daily average", format(Math.round(total/n))], ["Peak day", names[start + totals.indexOf(peak)] + " · " + format(peak)]];
+    } else if (metric.value === "users") {
+      stats = [["Average daily users", format(Math.round(rows.reduce((sum,r) => sum+r[0],0)/n))], ["Peak daily users", format(Math.max(...rows.map(r => r[0])))], ["Latest sender share", (100*last[1]/last[0]).toFixed(1)+"%"]];
+    } else {
+      stats = [["Latest median", last[0]+" ms"], ["Latest p95", last[1]+" ms"], ["Highest daily p95", Math.max(...rows.map(r => r[1]))+" ms"]];
+    }
     summary.replaceChildren();
-    for (const [label, value] of [
-      ["Total messages", format(total * 1000)],
-      ["Daily average", format(Math.round(total * 1000 / days.length))],
-      ["Peak day", peak[0] + " · " + format((peak[1] + peak[2]) * 1000)]
-    ]) {
+    for (const [label, value] of stats) {
       const item = element("div");
       item.append(element("small", label), element("strong", value));
       summary.append(item);
     }
-    plot.replaceChildren();
-    for (const [day, direct, community] of days) {
-      const button = element("button", undefined, "traffic-column");
-      button.type = "button";
-      button.setAttribute("aria-label", day + ": " + direct + " thousand direct, " + community + " thousand community messages");
-      const bars = element("span", undefined, "traffic-bars");
-      for (const [value, tone] of [[direct, "direct"], [community, "community"]]) {
-        const bar = element("span", undefined, tone);
-        bar.style.height = (value / 120 * 100) + "%";
-        bars.append(bar);
-      }
-      button.append(bars, element("span", day));
-      button.addEventListener("click", () => {
-        for (const item of plot.children) item.setAttribute("aria-pressed", String(item === button));
-        detail.textContent = day + " · " + direct + "k direct · " + community + "k community";
-      });
-      button.setAttribute("aria-pressed", "false");
-      plot.append(button);
+    axis.replaceChildren();
+    svg.replaceChildren();
+    for (let i=0; i<=4; i++) {
+      const tick = data.ceiling*(4-i)/4;
+      axis.append(element("span", tick >= 1000 ? tick/1000+"k" : String(tick)));
+      shape("line", {x1:0,x2:700,y1:i*40,y2:i*40,stroke:"#e3e5ef"});
     }
-    plot.lastElementChild.click();
+    const step = 700/n;
+    for (const [series,color] of ["#5847bd","#9383e4"].entries()) {
+      const points = rows.map((row,i) => [(i+0.5)*step,160-row[series]/data.ceiling*160]);
+      if (view.value === "bars") {
+        for (const [x,y] of points) shape("rect",{x:x+(series-1)*step*.21,y,width:step*.19,height:160-y,rx:2,fill:color});
+      } else {
+        let path = "M"+points[0].join(" ");
+        for (let i=1;i<n;i++) {
+          const [x,y] = points[i];
+          const mid = x-step/2;
+          path += " C"+mid+" "+points[i-1][1]+" "+mid+" "+y+" "+x+" "+y;
+        }
+        if (view.value === "area") shape("path",{d:path+" V160 H"+points[0][0]+" Z",fill:color,opacity:.18});
+        shape("path",{d:path,stroke:color,fill:"none","stroke-width":3,"vector-effect":"non-scaling-stroke"});
+      }
+    }
+    legend.replaceChildren(...data.series.map((label,i) => element("span",label,i ? "community-key" : "direct-key")));
+    days.replaceChildren();
+    function inspect(index) {
+      selected = index;
+      for (const [i,button] of Array.from(days.children).entries()) button.setAttribute("aria-pressed", String(start+i===index));
+      detail.textContent = names[index]+" · "+data.series.map((label,i) => label+": "+format(data.values[index][i])+" "+data.unit).join(" · ");
+    }
+    for (let i=start;i<names.length;i++) {
+      const button = element("button", names[i]);
+      button.type = "button";
+      button.setAttribute("aria-label", "Inspect "+names[i]);
+      button.addEventListener("click", () => inspect(i));
+      button.addEventListener("focus", () => inspect(i));
+      days.append(button);
+    }
+    inspect(selected);
   }
-  period.addEventListener("change", update);
+  controls.addEventListener("change", update);
   panel.append(heading, summary, frame, legend, detail);
   update();
   return panel;
