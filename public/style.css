@@ -412,3 +412,9 @@ button.danger { color: #96263a; }
 .alert-records summary::-webkit-details-marker { display: none; }
 .alert-records summary::after { content: ""; width: 13px; height: 13px; background: var(--control-chevron) center / contain no-repeat; }
 .alert-records[open] summary::after { transform: rotate(180deg); }
+.traffic-chart [hidden] { display: none !important; }
+.activity-heat { max-width: 100%; overflow-x: auto; margin-block: 16px 8px; }
+.activity-heat table { table-layout: fixed; border-spacing: 2px; border-collapse: separate; width: 100%; min-width: 620px; }
+.activity-heat :is(td,th) { padding: 0; border: 0; background: transparent; text-align: center; font-size: 11px; color: var(--muted); }
+.activity-heat button { display: block; width: 100%; height: 24px; border: 0; border-radius: 4px; }
+.activity-heat button:is(:hover,:focus-visible) { outline: 2px solid #474055; outline-offset: -2px; }
