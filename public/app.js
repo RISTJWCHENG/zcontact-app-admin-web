@@ -275,9 +275,23 @@ function trafficChart() {
   detail.setAttribute("aria-live", "polite");
   const legend = element("div", undefined, "chart-key");
   legend.append(element("span", "Direct messages", "direct-key"), element("span", "Community messages", "community-key"));
+  const summary = element("div", undefined, "traffic-summary");
   function update() {
+    const days = sampleTraffic.slice(-Number(period.value));
+    const total = days.reduce((sum, [, direct, community]) => sum + direct + community, 0);
+    const peak = days.reduce((best, day) => day[1] + day[2] > best[1] + best[2] ? day : best);
+    summary.replaceChildren();
+    for (const [label, value] of [
+      ["Total messages", format(total * 1000)],
+      ["Daily average", format(Math.round(total * 1000 / days.length))],
+      ["Peak day", peak[0] + " · " + format((peak[1] + peak[2]) * 1000)]
+    ]) {
+      const item = element("div");
+      item.append(element("small", label), element("strong", value));
+      summary.append(item);
+    }
     plot.replaceChildren();
-    for (const [day, direct, community] of sampleTraffic.slice(-Number(period.value))) {
+    for (const [day, direct, community] of days) {
       const button = element("button", undefined, "traffic-column");
       button.type = "button";
       button.setAttribute("aria-label", day + ": " + direct + " thousand direct, " + community + " thousand community messages");
@@ -298,14 +312,22 @@ function trafficChart() {
     plot.lastElementChild.click();
   }
   period.addEventListener("change", update);
-  panel.append(heading, frame, legend, detail);
+  panel.append(heading, summary, frame, legend, detail);
   update();
   return panel;
 }
 
 function distributionChart(title, caption, buckets, key) {
   const panel = element("section", undefined, "panel distribution");
-  panel.append(element("h2", title), element("p", caption));
+  const heading = element("div", undefined, "chart-heading");
+  const description = element("div");
+  description.append(element("h2", title), element("p", caption));
+  const unit = element("select");
+  unit.setAttribute("aria-label", title + " breakdown unit");
+  unit.add(new Option("Counts", "count"));
+  unit.add(new Option("Percentages", "share"));
+  heading.append(description, unit);
+  panel.append(heading);
   const total = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
   const graphic = element("div", undefined, "distribution-graphic");
   const ring = element("div", undefined, "donut");
@@ -326,7 +348,18 @@ function distributionChart(title, caption, buckets, key) {
     const entry = filteredLink(key, "", name, field);
     const dot = element("span", undefined, "legend-dot");
     dot.style.backgroundColor = color;
-    entry.append(dot, element("span", name), element("strong", format(count)), element("span", "›", "legend-chevron"));
+    const breakdown = element("span", undefined, "breakdown-track");
+    breakdown.setAttribute("aria-hidden", "true");
+    const fill = element("span");
+    const share = total ? count / total * 100 : 0;
+    fill.style.width = share + "%";
+    fill.style.backgroundColor = color;
+    breakdown.append(fill);
+    const value = element("strong", format(count));
+    unit.addEventListener("change", () => {
+      value.textContent = unit.value === "share" ? share.toFixed(1) + "%" : format(count);
+    });
+    entry.append(dot, element("span", name), breakdown, value, element("span", "›", "legend-chevron"));
     list.append(entry);
   }
   graphic.append(ring, list);
