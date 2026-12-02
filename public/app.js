@@ -289,6 +289,9 @@ const activityIconPaths = {
   curve: "M2 14c4 0 3-9 7-9s3 9 9 1",
   area: "M2 15V12c4 0 4-7 8-7s3 5 8-2v12z",
   bars: "M4 16v-6m6 6V4m6 12V8",
+  stack: "M3 16h14M4 13h4V9H4zm0-6h4V5H4zm8 6h4V7h-4zm0-8h4V2h-4z",
+  heat: "M3 3h14v14H3zM3 8h14M3 12h14M8 3v14m4-14v14",
+  range: "M5 5v10M3 5h4m-4 10h4m7-13v9m-2-9h4m-4 9h4",
   chevron: "m6 8 4 4 4-4",
   check: "m4 10 4 4 8-8"
 };
@@ -408,7 +411,7 @@ function trafficChart() {
     const menu = element("details", undefined, "activity-menu");
     const trigger = element("summary");
     const current = element("span", options.find(option => option[0] === initial)[1]);
-    trigger.append(activityIcon(icon), current, activityIcon("chevron"));
+    trigger.append(activityIcon(icon || initial), current, activityIcon("chevron"));
     const list = element("div", undefined, "activity-options");
     list.append(element("small", label));
     let selected = initial;
@@ -422,6 +425,7 @@ function trafficChart() {
       row.addEventListener("click", () => {
         selected = value;
         current.textContent = name;
+        if (!icon) trigger.firstElementChild.replaceWith(activityIcon(value));
         trigger.setAttribute("aria-label", label + ": " + name);
         for (const other of list.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === row));
         menu.open = false;
@@ -442,43 +446,32 @@ function trafficChart() {
       if (!menu.contains(event.relatedTarget)) menu.open = false;
     });
     controls.append(menu);
-    return () => selected;
+    return { menu, value: () => selected };
   }
   const metric = selector("Metric", "metric", [
     ["messages", activityMetrics.messages.title, "Direct and community messages"],
     ["users", activityMetrics.users.title, "Daily users and message senders"],
     ["latency", activityMetrics.latency.title, "Median and p95 delivery time"]
   ]);
-  let chartType = "curve";
-  let currentMetric = metric();
-  const previousViews = new Map();
-  const modes = element("div", undefined, "activity-modes");
-  modes.setAttribute("role", "group");
-  modes.setAttribute("aria-label", "Chart type");
-  for (const [key, name] of [["curve","Curve"],["area","Area"],["bars","Bars"]]) {
-    const button = element("button");
-    button.type = "button";
-    button.title = name;
-    button.dataset.mode = key;
-    button.setAttribute("aria-label", name + " chart");
-    button.setAttribute("aria-pressed", String(key === chartType));
-    button.append(activityIcon(key));
-    button.addEventListener("click", () => {
-      chartType = key;
-      for (const item of modes.children) item.setAttribute("aria-pressed", String(item === button));
-      update();
-    });
-    modes.append(button);
-  }
-  const extra = element("select");
-  extra.setAttribute("aria-label", "More chart types");
-  extra.onchange = () => { chartType = extra.value; update(); };
+  const standardViews = [
+    ["curve", "Curve", "Daily trends"],
+    ["area", "Area", "Filled trends"],
+    ["bars", "Bars", "Side-by-side comparison"]
+  ];
+  const chartMenus = {
+    messages: selector("Chart type", null, [...standardViews,
+      ["stack", "Stacked bars", "Message count or share"],
+      ["heat", "Heatmap", "Weekday and hour"]]),
+    users: selector("Chart type", null, standardViews),
+    latency: selector("Chart type", null, [...standardViews,
+      ["range", "Range plot", "Median to p95 interval"]])
+  };
   const measure = element("select");
   measure.setAttribute("aria-label","Stacked bar units");
   measure.add(new Option("Count","count"));
   measure.add(new Option("Share (%)","share"));
   measure.onchange = () => update();
-  controls.append(modes, extra, measure);
+  controls.append(measure);
   const lastDay = activityDates.length - 1;
   let start = lastDay - 6;
   let end = lastDay;
@@ -645,26 +638,15 @@ function trafficChart() {
     return node;
   }
   function update() {
-    if (currentMetric !== metric()) {
-      previousViews.set(currentMetric, chartType);
-      currentMetric = metric();
-      chartType = previousViews.get(currentMetric) || "curve";
-    }
+    const currentMetric = metric.value();
+    for (const [key, selector] of Object.entries(chartMenus)) selector.menu.hidden = key !== currentMetric;
+    const chartType = chartMenus[currentMetric].value();
     const data = activityMetrics[currentMetric];
     const names = activityDates.map(date => shortDate.format(date));
     const rows = data.values.slice(start, end + 1);
     const n = rows.length;
     const last = rows[n - 1];
     selected = Math.min(end, Math.max(start, selected));
-    const extras = metric() === "messages" ? [["stack","Stacked bars"],["heat","Heatmap"]] :
-      metric() === "latency" ? [["range","Range plot"]] : [];
-    if (!["curve","area","bars",...extras.map(([key]) => key)].includes(chartType)) chartType = "curve";
-    extra.replaceChildren(new Option("More views",""));
-    extra.options[0].disabled = true;
-    for (const [key,label] of extras) extra.add(new Option(label,key));
-    extra.value = extras.some(([key]) => key === chartType) ? chartType : "";
-    extra.hidden = extras.length === 0;
-    for (const button of modes.children) button.setAttribute("aria-pressed", String(button.dataset.mode === chartType));
     const stacked = chartType === "stack";
     const share = stacked && measure.value === "share";
     measure.hidden = !stacked;
@@ -672,12 +654,12 @@ function trafficChart() {
     heat.hidden = !hourly;
     frame.hidden = legend.hidden = hourly;
     let stats;
-    if (metric() === "messages") {
+    if (currentMetric === "messages") {
       const totals = rows.map(([a,b]) => a+b);
       const total = totals.reduce((a,b) => a+b, 0);
       const peak = Math.max(...totals);
       stats = [["Total messages", format(total)], ["Daily average", format(Math.round(total/n))], ["Peak day", names[start + totals.indexOf(peak)] + " · " + format(peak)]];
-    } else if (metric() === "users") {
+    } else if (currentMetric === "users") {
       stats = [["Average daily users", format(Math.round(rows.reduce((sum,r) => sum+r[0],0)/n))], ["Peak daily users", format(Math.max(...rows.map(r => r[0])))], ["Latest sender share", (100*last[1]/last[0]).toFixed(1)+"%"]];
     } else {
       stats = [["Latest median", last[0]+" ms"], ["Latest p95", last[1]+" ms"], ["Highest daily p95", Math.max(...rows.map(r => r[1]))+" ms"]];
