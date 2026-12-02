@@ -264,3 +264,17 @@ dialog { max-height: 85dvh; overflow-y: auto; }
 #login-toggle { border: 1px solid #53627a; border-radius: 7px; background: transparent; color: white; font-size: 12px; min-height: 36px; padding: 5px 8px; }
 #login-toggle:hover { background: #31405a; }
 @media (max-width: 700px) { .account { padding-top: 8px; } #login-toggle, #avatar { min-height: 44px; } #avatar { width: 44px; } }
+
+.chart-grid { grid-template-columns: minmax(0, 1fr); }
+.traffic-summary { display: flex; flex-wrap: wrap; gap: 12px clamp(22px, 5vw, 80px); margin-block: 16px; }
+.traffic-summary small, .traffic-summary strong { display: block; }
+.traffic-summary small { color: var(--muted); font-size: 12px; }
+.traffic-summary strong { font-size: clamp(16px, 2vw, 23px); font-variant-numeric: tabular-nums; }
+.traffic-bars > span { width: min(32%, 36px); }
+.distribution-list a { grid-template-columns: 10px minmax(80px, 1fr) minmax(28px, 3fr) 54px 12px; gap: 8px; min-height: 40px; }
+.distribution-list strong { text-align: right; font-variant-numeric: tabular-nums; }
+.breakdown-track { background: #edeef4; height: 6px; border-radius: 6px; overflow: hidden; }
+.breakdown-track > span { display: block; height: 100%; }
+@container (min-width: 520px) {
+  .distribution-graphic { grid-template-columns: minmax(110px, 1fr) minmax(0, 5fr); gap: 32px; }
+}
