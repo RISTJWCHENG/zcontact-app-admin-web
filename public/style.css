@@ -289,3 +289,29 @@ dialog { max-height: 85dvh; overflow-y: auto; }
 @media (max-width: 700px) {
   .traffic-chart .chart-heading { flex-direction: column; align-items: flex-start; gap: 10px; }
 }
+.activity-controls { align-items: center; gap: 8px; max-width: 100%; }
+.activity-controls svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.activity-menu { position: relative; }
+.activity-menu summary, .activity-modes { box-sizing: border-box; height: 38px; border: 1px solid #dfe1ea; border-radius: 9px; }
+.activity-menu summary { display: flex; align-items: center; gap: 7px; padding: 0 9px; cursor: pointer; list-style: none; color: #41465b; font-size: 13px; background: white; }
+.activity-menu summary::-webkit-details-marker { display: none; }
+.activity-menu summary svg:last-child { width: 13px; }
+.activity-menu[open] summary svg:last-child { transform: rotate(180deg); }
+.activity-modes { display: flex; align-items: center; gap: 2px; padding: 3px; background: #f5f5fa; }
+.activity-modes button { display: grid; place-items: center; width: 32px; min-height: 0; height: 30px; padding: 0; border: 0; background: transparent; color: #676b80; border-radius: 6px; }
+.activity-modes button[aria-pressed=true] { background: white; color: #5342b4; box-shadow: 0 1px 3px #20204430; }
+.activity-menu summary:hover, .activity-modes button:hover, .activity-options button:hover { background: #f0eefb; }
+.activity-controls :is(summary,button):focus-visible { outline: 2px solid #6652c8; outline-offset: 2px; }
+.activity-options { position: absolute; z-index: 8; top: calc(100% + 6px); right: 0; width: min(230px, 75vw); padding: 6px; background: white; border: 1px solid #dfe1ea; border-radius: 11px; box-shadow: 0 8px 26px #1e214520; }
+.activity-options > small { display: block; padding: 5px 8px; color: var(--muted); }
+.activity-options button { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 8px; text-align: left; background: white; border: none; border-radius: 6px; }
+.activity-options strong, .activity-options button small { display: block; }
+.activity-options button small { margin-top: 2px; font-size: 11px; color: var(--muted); }
+.activity-options button svg { visibility: hidden; }
+.activity-options button[aria-pressed=true] { color: #5342b4; background: #f2effc; }
+.activity-options button[aria-pressed=true] svg { visibility: visible; }
+@media (max-width: 700px) {
+  .activity-controls { container-type: inline-size; position: relative; width: 100%; }
+  .activity-menu { position: static; }
+  .activity-options { left: 0; right: auto; }
+}
