@@ -309,6 +309,56 @@ document.addEventListener("pointerdown", event => {
   }
 });
 
+function simulatedHourTotals(total, day) {
+  const weights = Array.from({length: 24}, (_, h) =>
+    12 + 8 * Math.cos((h - 17 - day % 3) * Math.PI / 12) + 2 * Math.cos(h * Math.PI / 6));
+  const sum = weights.reduce((a,b) => a+b, 0);
+  let cumulative = 0;
+  let previous = 0;
+  return weights.map(weight => {
+    cumulative += weight;
+    const throughHour = Math.round(total * cumulative / sum);
+    const count = throughHour - previous;
+    previous = throughHour;
+    return count;
+  });
+}
+
+function renderActivityHeatmap(container, rows, start, detail) {
+  const week = Array.from({length: 7}, () => ({days: 0, hours: Array(24).fill(0)}));
+  rows.forEach(([direct, community], i) => {
+    const group = week[(activityDates[start+i].getUTCDay()+6)%7];
+    group.days++;
+    simulatedHourTotals(direct+community, start+i).forEach((value,h) => { group.hours[h] += value; });
+  });
+  const peak = Math.max(1,...week.flatMap(group => group.hours.map(value => value/(group.days || 1))));
+  const table = element("table");
+  table.setAttribute("aria-label","Simulated mean messages by weekday and UTC hour");
+  const header = table.createTHead().insertRow();
+  for (const label of ["UTC",...Array.from({length:24},(_,h)=>String(h).padStart(2,"0"))]) header.append(element("th",label));
+  const body = table.createTBody();
+  for (const [i,group] of week.entries()) {
+    const name = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i];
+    const row = body.insertRow();
+    row.append(element("th",name));
+    for (const [hour,total] of group.hours.entries()) {
+      const cell = row.insertCell();
+      if (!group.days) { cell.textContent = "–"; continue; }
+      const mean = total/group.days;
+      const label = name+" "+String(hour).padStart(2,"0")+":00 UTC · "+format(Math.round(mean))+" messages on average · "+format(total)+" across "+group.days+(group.days===1?" day":" days");
+      const button = element("button");
+      button.type = "button";
+      button.title = label;
+      button.setAttribute("aria-label",label);
+      button.style.backgroundColor = "hsl(249 46% "+(95-52*mean/peak)+"%)";
+      button.onclick = button.onfocus = () => { detail.textContent = label; };
+      cell.append(button);
+    }
+  }
+  container.replaceChildren(table);
+  detail.textContent = "Simulated hourly distribution · Average messages per matching weekday · Darker cells indicate more messages.";
+}
+
 function trafficChart() {
   const panel = element("section", undefined, "panel traffic-chart");
   const heading = element("div", undefined, "chart-heading");
@@ -368,6 +418,7 @@ function trafficChart() {
     const button = element("button");
     button.type = "button";
     button.title = name;
+    button.dataset.mode = key;
     button.setAttribute("aria-label", name + " chart");
     button.setAttribute("aria-pressed", String(key === chartType));
     button.append(activityIcon(key));
@@ -378,7 +429,15 @@ function trafficChart() {
     });
     modes.append(button);
   }
-  controls.append(modes);
+  const extra = element("select");
+  extra.setAttribute("aria-label", "More chart types");
+  extra.onchange = () => { chartType = extra.value; update(); };
+  const measure = element("select");
+  measure.setAttribute("aria-label","Stacked bar units");
+  measure.add(new Option("Count","count"));
+  measure.add(new Option("Share (%)","share"));
+  measure.onchange = () => update();
+  controls.append(modes, extra, measure);
   const lastDay = activityDates.length - 1;
   let start = lastDay - 6;
   let end = lastDay;
@@ -533,6 +592,7 @@ function trafficChart() {
   const days = element("div", undefined, "activity-days");
   plot.append(svg, days);
   frame.append(axis, plot);
+  const heat = element("div", undefined, "activity-heat");
   const legend = element("div", undefined, "chart-key");
   const detail = element("p", undefined, "chart-detail");
   detail.setAttribute("aria-live", "polite");
@@ -550,6 +610,21 @@ function trafficChart() {
     const n = rows.length;
     const last = rows[n - 1];
     selected = Math.min(end, Math.max(start, selected));
+    const extras = metric() === "messages" ? [["stack","Stacked bars"],["heat","Heatmap"]] :
+      metric() === "latency" ? [["range","Range plot"]] : [];
+    if (!["curve","area","bars",...extras.map(([key]) => key)].includes(chartType)) chartType = "curve";
+    extra.replaceChildren(new Option("More views",""));
+    extra.options[0].disabled = true;
+    for (const [key,label] of extras) extra.add(new Option(label,key));
+    extra.value = extras.some(([key]) => key === chartType) ? chartType : "";
+    extra.hidden = extras.length === 0;
+    for (const button of modes.children) button.setAttribute("aria-pressed", String(button.dataset.mode === chartType));
+    const stacked = chartType === "stack";
+    const share = stacked && measure.value === "share";
+    measure.hidden = !stacked;
+    const hourly = chartType === "heat";
+    heat.hidden = !hourly;
+    frame.hidden = legend.hidden = hourly;
     let stats;
     if (metric() === "messages") {
       const totals = rows.map(([a,b]) => a+b);
@@ -567,15 +642,37 @@ function trafficChart() {
       item.append(element("small", label), element("strong", value));
       summary.append(item);
     }
+    if (hourly) {
+      renderActivityHeatmap(heat, rows, start, detail);
+      return;
+    }
+    const ceiling = stacked ? (share ? 100 : Math.ceil(Math.max(...rows.map(([a,b]) => a+b))/40000)*40000) : data.ceiling;
     axis.replaceChildren();
     svg.replaceChildren();
     for (let i=0; i<=4; i++) {
-      const tick = data.ceiling*(4-i)/4;
-      axis.append(element("span", tick >= 1000 ? tick/1000+"k" : String(tick)));
+      const tick = ceiling*(4-i)/4;
+      axis.append(element("span", share ? tick+"%" : tick >= 1000 ? tick/1000+"k" : String(tick)));
       shape("line", {x1:0,x2:700,y1:i*40,y2:i*40,stroke:"#e3e5ef"});
     }
     const step = 700/n;
-    for (const [series,color] of ["#5847bd","#9383e4"].entries()) {
+    if (chartType === "range") {
+      rows.forEach(([p50,p95],i) => {
+        const x = (i+.5)*step;
+        const low = 160-p50/ceiling*160;
+        const high = 160-p95/ceiling*160;
+        shape("line",{x1:x,x2:x,y1:low,y2:high,stroke:"#a398dc","stroke-width":3});
+        shape("circle",{cx:x,cy:low,r:4,fill:"#5847bd"});
+        shape("circle",{cx:x,cy:high,r:4,fill:"#9383e4"});
+      });
+    } else if (stacked) {
+      rows.forEach(([direct,community],i) => {
+        const scale = 160/(share ? (direct+community || 1) : ceiling);
+        const mid = 160-direct*scale;
+        const x = (i+.25)*step;
+        shape("rect",{x,y:mid,width:step*.5,height:direct*scale,fill:"#5847bd"});
+        shape("rect",{x,y:mid-community*scale,width:step*.5,height:community*scale,fill:"#9383e4"});
+      });
+    } else for (const [series,color] of ["#5847bd","#9383e4"].entries()) {
       const points = rows.map((row,i) => [(i+0.5)*step,160-row[series]/data.ceiling*160]);
       if (n === 1 && chartType !== "bars") {
         shape("circle", {cx: points[0][0], cy: points[0][1], r: 4, fill: color});
@@ -598,6 +695,12 @@ function trafficChart() {
       selected = index;
       for (const [i,button] of Array.from(days.children).entries()) button.setAttribute("aria-pressed", String(start+i===index));
       detail.textContent = names[index]+" · "+data.series.map((label,i) => label+": "+format(data.values[index][i])+" "+data.unit).join(" · ");
+      if (stacked) {
+        const [direct,community] = data.values[index];
+        const total = direct+community;
+        detail.textContent += " · Total: "+format(total);
+        if (share && total) detail.textContent += " · Mix: "+(100*direct/total).toFixed(1)+"% direct / "+(100*community/total).toFixed(1)+"% community";
+      }
     }
     for (let i=start;i<=end;i++) {
       const showTick = n <= 7 || (i - start) % Math.ceil(n / 5) === 0;
@@ -611,7 +714,7 @@ function trafficChart() {
     }
     inspect(selected);
   }
-  panel.append(heading, summary, frame, legend, detail);
+  panel.append(heading, summary, frame, heat, legend, detail);
   update();
   return panel;
 }
