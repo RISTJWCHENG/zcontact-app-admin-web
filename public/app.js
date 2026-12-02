@@ -337,10 +337,25 @@ function renderActivityHeatmap(container, rows, start, detail) {
   const header = table.createTHead().insertRow();
   for (const label of ["UTC",...Array.from({length:24},(_,h)=>String(h).padStart(2,"0"))]) header.append(element("th",label));
   const body = table.createTBody();
+  const availableRows = [];
+  let active;
+  let highest = -1;
+  function selectHour(button) {
+    if (active) {
+      active.tabIndex = -1;
+      active.removeAttribute("aria-current");
+    }
+    active = button;
+    active.tabIndex = 0;
+    active.setAttribute("aria-current", "true");
+    detail.textContent = active.title;
+  }
   for (const [i,group] of week.entries()) {
     const name = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i];
     const row = body.insertRow();
     row.append(element("th",name));
+    const cells = [];
+    if (group.days) availableRows.push(cells);
     for (const [hour,total] of group.hours.entries()) {
       const cell = row.insertCell();
       if (!group.days) { cell.textContent = "–"; continue; }
@@ -351,12 +366,36 @@ function renderActivityHeatmap(container, rows, start, detail) {
       button.title = label;
       button.setAttribute("aria-label",label);
       button.style.backgroundColor = "hsl(249 46% "+(95-52*mean/peak)+"%)";
-      button.onclick = button.onfocus = () => { detail.textContent = label; };
+      button.tabIndex = -1;
+      button.onclick = button.onfocus = () => selectHour(button);
+      cells.push(button);
+      if (mean > highest) {
+        highest = mean;
+        selectHour(button);
+      }
       cell.append(button);
     }
   }
-  container.replaceChildren(table);
-  detail.textContent = "Simulated hourly distribution · Average messages per matching weekday · Darker cells indicate more messages.";
+  table.onkeydown = event => {
+    const rowIndex = availableRows.findIndex(row => row.includes(event.target));
+    if (rowIndex < 0) return;
+    const row = availableRows[rowIndex];
+    const hour = row.indexOf(event.target);
+    const targets = {
+      ArrowLeft: row[Math.max(0, hour-1)], ArrowRight: row[Math.min(23, hour+1)],
+      ArrowUp: availableRows[Math.max(0, rowIndex-1)][hour],
+      ArrowDown: availableRows[Math.min(availableRows.length-1, rowIndex+1)][hour],
+      Home: row[0], End: row[23]
+    };
+    if (!Object.hasOwn(targets, event.key)) return;
+    event.preventDefault();
+    targets[event.key].focus();
+  };
+  const viewport = element("div", undefined, "heat-viewport");
+  viewport.append(table);
+  const scale = element("div", undefined, "heat-scale");
+  scale.append(element("span","Simulated hourly average"),element("span","0"),element("i"),element("span",format(Math.round(peak))+" messages"));
+  container.replaceChildren(viewport, scale);
 }
 
 function trafficChart() {
@@ -411,6 +450,8 @@ function trafficChart() {
     ["latency", activityMetrics.latency.title, "Median and p95 delivery time"]
   ]);
   let chartType = "curve";
+  let currentMetric = metric();
+  const previousViews = new Map();
   const modes = element("div", undefined, "activity-modes");
   modes.setAttribute("role", "group");
   modes.setAttribute("aria-label", "Chart type");
@@ -604,7 +645,12 @@ function trafficChart() {
     return node;
   }
   function update() {
-    const data = activityMetrics[metric()];
+    if (currentMetric !== metric()) {
+      previousViews.set(currentMetric, chartType);
+      currentMetric = metric();
+      chartType = previousViews.get(currentMetric) || "curve";
+    }
+    const data = activityMetrics[currentMetric];
     const names = activityDates.map(date => shortDate.format(date));
     const rows = data.values.slice(start, end + 1);
     const n = rows.length;
