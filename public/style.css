@@ -425,3 +425,71 @@ button.danger { color: #96263a; }
 .heat-scale { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; color: var(--muted); font-size: 11px; }
 .heat-scale span:first-child { margin-right: auto; }
 .heat-scale i { width: 52px; height: 6px; border-radius: 3px; background: linear-gradient(90deg,hsl(249 46% 95%),hsl(249 46% 43%)); }
+
+:root {
+  --control-height: 40px;
+  --menu-radius: 12px;
+  --menu-shadow: 0 8px 26px #1e214520;
+  --arrow-inset: 10px;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  :root { --control-height: 44px; }
+}
+:is(#login-toggle, button, select, summary):not(.activity-days button, .activity-heat button) {
+  box-sizing: border-box;
+  min-height: var(--control-height);
+}
+#avatar, .top-actions #search {
+  width: var(--control-height);
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
+select:not([multiple]) {
+  --control-right: 36px;
+  background-position: right var(--arrow-inset) center;
+}
+.activity-menu > summary, .alert-records > summary {
+  --control-right: 36px;
+  position: relative;
+  padding-inline-end: 36px;
+}
+.activity-menu > summary svg:last-child, .alert-records > summary::after {
+  position: absolute;
+  inset-inline-end: var(--arrow-inset);
+  top: 50%;
+  translate: 0 -50%;
+  width: 13px;
+  height: 13px;
+}
+.activity-options {
+  border-radius: var(--menu-radius);
+  box-shadow: var(--menu-shadow);
+  max-height: min(65dvh, 30rem);
+  overflow-y: auto;
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+  select::picker-icon { display: none; }
+  select::picker(select) {
+    margin-block: 4px;
+    padding: 5px;
+    border: 1px solid var(--control-edge);
+    border-radius: var(--menu-radius);
+    box-shadow: var(--menu-shadow);
+    background-color: white;
+    color: var(--control-ink);
+    max-height: min(55dvh, 24rem);
+    overflow: auto;
+  }
+  select option {
+    box-sizing: border-box;
+    min-height: var(--control-height);
+    padding: 7px 10px;
+    align-items: center;
+    border-radius: var(--control-radius);
+    font-size: 13px;
+  }
+  select option:checked, select option:hover, select option:focus-visible { background-color: #eff1f4; }
+}
