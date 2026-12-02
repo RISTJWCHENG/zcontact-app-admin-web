@@ -379,11 +379,77 @@ function trafficChart() {
     modes.append(button);
   }
   controls.append(modes);
-  const ranges = [3, 7, 14, 30].map(length => [
-    String(length), "Last " + length + " days",
-    shortDate.formatRange(activityDates.at(-length), activityDates.at(-1))
-  ]);
-  const period = selector("Date range · UTC", "calendar", ranges, "7");
+  const lastDay = activityDates.length - 1;
+  let start = lastDay - 6;
+  let end = lastDay;
+  const isoDays = activityDates.map(date => date.toISOString().slice(0, 10));
+  const menu = element("details", undefined, "activity-menu date-menu");
+  const trigger = element("summary");
+  const caption = element("span", "Last 7 days");
+  trigger.setAttribute("aria-label", "Date range: Last 7 days");
+  trigger.append(activityIcon("calendar"), caption, activityIcon("chevron"));
+  const options = element("div", undefined, "activity-options date-options");
+  options.append(element("small", "Date range · UTC"));
+  const shortcuts = element("div", undefined, "date-shortcuts");
+  const fields = element("form", undefined, "date-form");
+  function dateField(name) {
+    const label = element("label", name);
+    const input = element("input");
+    input.type = "date";
+    input.required = true;
+    input.min = isoDays[0];
+    input.max = isoDays[lastDay];
+    label.append(input);
+    fields.append(label);
+    return input;
+  }
+  const from = dateField("From");
+  const to = dateField("Through");
+  function syncFields() {
+    from.value = isoDays[start];
+    to.value = isoDays[end];
+    to.min = from.value;
+  }
+  function applyRange(first, last, name, preset) {
+    start = first;
+    end = last;
+    caption.textContent = name;
+    trigger.setAttribute("aria-label", "Date range: " + name);
+    for (const button of shortcuts.children) button.setAttribute("aria-pressed", String(button === preset));
+    menu.open = false;
+    trigger.focus();
+    update();
+  }
+  for (const length of [3, 7, 14, 30]) {
+    const name = "Last " + length + " days";
+    const button = element("button", name);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(length === 7));
+    button.addEventListener("click", () => applyRange(lastDay-length+1, lastDay, name, button));
+    shortcuts.append(button);
+  }
+  from.addEventListener("input", () => { to.min = from.value || isoDays[0]; });
+  fields.append(element("small", "Available: " + shortDate.formatRange(activityDates[0], activityDates[lastDay]) + ", 2026 (UTC)"));
+  const apply = element("button", "Apply range", "secondary");
+  apply.type = "submit";
+  fields.append(apply);
+  fields.addEventListener("submit", event => {
+    event.preventDefault();
+    const first = isoDays.indexOf(from.value);
+    const last = isoDays.indexOf(to.value);
+    if (first < 0 || last < first || !fields.reportValidity()) return;
+    applyRange(first, last, shortDate.formatRange(activityDates[first], activityDates[last]), null);
+  });
+  menu.addEventListener("toggle", () => { if (menu.open) syncFields(); });
+  menu.addEventListener("keydown", event => {
+    if (event.key === "Escape") { menu.open = false; trigger.focus(); }
+  });
+  menu.addEventListener("focusout", event => {
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+  });
+  options.append(shortcuts, fields);
+  menu.append(trigger, options);
+  controls.append(menu);
   heading.append(title, controls);
   const summary = element("div", undefined, "traffic-summary");
   const frame = element("div", undefined, "activity-frame");
@@ -409,11 +475,10 @@ function trafficChart() {
   function update() {
     const data = activityMetrics[metric()];
     const names = activityDates.map(date => shortDate.format(date));
-    const start = names.length - Number(period());
-    const rows = data.values.slice(start);
+    const rows = data.values.slice(start, end + 1);
     const n = rows.length;
     const last = rows[n - 1];
-    selected = Math.max(start, selected);
+    selected = Math.min(end, Math.max(start, selected));
     let stats;
     if (metric() === "messages") {
       const totals = rows.map(([a,b]) => a+b);
@@ -441,7 +506,9 @@ function trafficChart() {
     const step = 700/n;
     for (const [series,color] of ["#5847bd","#9383e4"].entries()) {
       const points = rows.map((row,i) => [(i+0.5)*step,160-row[series]/data.ceiling*160]);
-      if (chartType === "bars") {
+      if (n === 1 && chartType !== "bars") {
+        shape("circle", {cx: points[0][0], cy: points[0][1], r: 4, fill: color});
+      } else if (chartType === "bars") {
         for (const [x,y] of points) shape("rect",{x:x+(series-1)*step*.21,y,width:step*.19,height:160-y,rx:2,fill:color});
       } else {
         let path = "M"+points[0].join(" ");
@@ -461,7 +528,7 @@ function trafficChart() {
       for (const [i,button] of Array.from(days.children).entries()) button.setAttribute("aria-pressed", String(start+i===index));
       detail.textContent = names[index]+" · "+data.series.map((label,i) => label+": "+format(data.values[index][i])+" "+data.unit).join(" · ");
     }
-    for (let i=start;i<names.length;i++) {
+    for (let i=start;i<=end;i++) {
       const showTick = n <= 7 || (i - start) % Math.ceil(n / 5) === 0;
       const label = n <= 7 ? weekday.format(activityDates[i]) : names[i];
       const button = element("button", showTick ? label : "");
@@ -528,6 +595,111 @@ function distributionChart(title, caption, buckets, key) {
   return panel;
 }
 
+function alertSeverityPanel() {
+  const panel = element("section", undefined, "panel distribution alert-panel");
+  const head = element("div", undefined, "chart-heading");
+  const title = element("div");
+  title.append(element("h2", "Alert severity"), element("p", "Simulated infrastructure alerts"));
+  const controls = element("div", undefined, "activity-controls");
+  function select(label, options) {
+    const input = element("select");
+    input.setAttribute("aria-label", label);
+    for (const [value, name] of options) input.add(new Option(name, value));
+    controls.append(input);
+    input.addEventListener("change", () => { page = 0; draw(); });
+    return input;
+  }
+  const sources = [...new Set(incidentRows.map(row => row[1]))].sort();
+  const source = select("Alert source", [["","All sources"], ...sources.map(name => [name,name])]);
+  const handling = select("Alert handling", [["","All handling states"], ...["Unassigned","In progress","Resolved"].map(name => [name,name])]);
+  const units = select("Alert display units", [["count","Counts"],["share","Percentages"]]);
+  head.append(title, controls);
+  const stats = element("div", undefined, "traffic-summary");
+  const graph = element("div", undefined, "alert-visuals");
+  const results = element("details", undefined, "alert-records");
+  const caption = element("summary");
+  const list = element("div");
+  results.append(caption, list);
+  panel.append(head, stats, graph, results);
+  let page = 0;
+  let severity = "";
+  function draw() {
+    const rows = incidentRows.filter(row => (!source.value || source.value === row[1]) && (!handling.value || handling.value === row[5]));
+    const count = (index, value) => rows.filter(row => row[index] === value).length;
+    const critical = count(2,"Critical");
+    const percent = n => rows.length ? n * 100 / rows.length : 0;
+    stats.replaceChildren();
+    for (const [name,n] of [["Matching alerts",rows.length],["Open critical",rows.filter(r => r[2] === "Critical" && r[5] !== "Resolved").length],["Unassigned",count(5,"Unassigned")],["Resolved",count(5,"Resolved")]]) {
+      const item = element("div");
+      item.append(element("small",name),element("strong",format(n)));
+      stats.append(item);
+    }
+    const ring = element("div",undefined,"donut");
+    if (rows.length) ring.style.background = "conic-gradient(#cb4562 0 " + percent(critical) + "%, #edab44 0)";
+    ring.setAttribute("aria-hidden","true");
+    const center = element("span",undefined,"donut-center");
+    center.append(element("strong",format(rows.length)),element("small","Alerts"));
+    ring.append(center);
+    function breakdown(title, names, index) {
+      const group = element("div",undefined,"alert-breakdown");
+      group.append(element("h3",title));
+      for (const name of names) {
+        const n = count(index,name);
+        const button = element("button");
+        button.type = "button";
+        button.setAttribute("aria-label","Inspect " + n + " alerts: " + name);
+        const track = element("span",undefined,"breakdown-track");
+        const fill = element("span");
+        fill.style.width = percent(n) + "%";
+        fill.style.backgroundColor = index === 1 ? "#796bc7" : name === "Critical" ? "#cb4562" : "#edab44";
+        track.append(fill);
+        button.append(element("span",name),track,element("strong",units.value === "count" ? format(n) : percent(n).toFixed(1)+"%"));
+        button.addEventListener("click", () => {
+          severity = index === 2 ? name : "";
+          if (index === 1) source.value = name;
+          page = 0;
+          results.open = true;
+          draw();
+          caption.focus();
+        });
+        group.append(button);
+      }
+      return group;
+    }
+    graph.replaceChildren(ring,breakdown("Severity",["Critical","Warning"],2),breakdown("Sources",source.value ? [source.value] : sources,1));
+    const matches = rows.filter(row => !severity || row[2] === severity);
+    caption.textContent = (severity || "All") + " alert records (" + matches.length + ")";
+    list.replaceChildren();
+    if (severity) {
+      const clear = element("button","Show both severities","secondary");
+      clear.onclick = () => { severity = ""; page = 0; draw(); caption.focus(); };
+      list.append(clear);
+    }
+    if (!matches.length) list.append(element("p","No alerts match these filters."));
+    for (const row of matches.slice(page*5,page*5+5)) {
+      const item = element("div",undefined,"incident-row");
+      const button = element("button",row[0],"text-button");
+      button.onclick = () => recordDetails("incidents",row);
+      item.append(button,badge(row[2]),element("small",row[1]+" · "+row[3]+" · "+row[5]));
+      list.append(item);
+    }
+    if (matches.length > 5) {
+      const pages = Math.ceil(matches.length/5);
+      const nav = element("div",undefined,"table-footer");
+      function pager(name,step,disabled) {
+        const button = element("button",name,"secondary");
+        button.disabled = disabled;
+        button.onclick = () => { page += step; draw(); caption.focus(); };
+        return button;
+      }
+      nav.append(pager("Previous",-1,page === 0),element("span","Page "+(page+1)+" of "+pages),pager("Next",1,page+1 === pages));
+      list.append(nav);
+    }
+  }
+  draw();
+  return panel;
+}
+
 function overview() {
   const grid = element("div", undefined, "metrics");
   for (const [label, value, key] of [
@@ -585,11 +757,7 @@ function overview() {
     incidents.append(item);
   }
   const charts = element("div", undefined, "chart-grid");
-  const critical = incidentRows.filter(row => row[2] === "Critical").length;
-  charts.append(trafficChart(), distributionChart("Alert severity", "Alerts by severity", [
-    { name: "Critical", count: critical, color: "#cb4562", field: "Severity" },
-    { name: "Warning", count: incidentRows.length - critical, color: "#edab44", field: "Severity" }
-  ], "incidents"), distributionChart("Canister status", "Fleet health in the demo dataset", [
+  charts.append(trafficChart(), alertSeverityPanel(), distributionChart("Canister status", "Fleet health in the demo dataset", [
     { name: "Healthy", count: canisters.length - attention.length, color: "#24a783", field: "Status" },
     { name: "Low cycles", count: canisters.filter(row => row[4] === "Low cycles").length, color: "#edab44", field: "Status" },
     { name: "Degraded", count: canisters.filter(row => row[4] === "Degraded").length, color: "#b47b25", field: "Status" },
