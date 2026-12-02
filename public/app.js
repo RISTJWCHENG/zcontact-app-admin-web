@@ -268,6 +268,21 @@ const activityMetrics = {
   }
 };
 
+// The demo's last complete UTC day is December 1, 2026.
+const activityDates = Array.from({ length: 30 }, (_, index) =>
+  new Date(Date.UTC(2026, 11, 1 - 29 + index)));
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
+for (const metric of Object.values(activityMetrics)) {
+  const recent = metric.values;
+  const earlier = activityDates.slice(0, -7).map((_, index) => {
+    const weeklySample = recent[(index + 5) % 7];
+    const factor = 0.78 + index * 0.006 + 0.03 * Math.sin(index);
+    return weeklySample.map(value => Math.round(value * factor));
+  });
+  metric.values = earlier.concat(recent);
+}
+
 const activityIconPaths = {
   metric: "M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4",
   calendar: "M3 5h14v12H3zM6 3v4m8-4v4M3 9h14",
@@ -300,14 +315,14 @@ function trafficChart() {
   const title = element("div");
   title.append(element("h2", "Chat activity"), element("p", "Simulated daily activity"));
   const controls = element("div", undefined, "activity-controls");
-  function selector(label, icon, options) {
+  function selector(label, icon, options, initial = options[0][0]) {
     const menu = element("details", undefined, "activity-menu");
     const trigger = element("summary");
-    const current = element("span", options[0][1]);
+    const current = element("span", options.find(option => option[0] === initial)[1]);
     trigger.append(activityIcon(icon), current, activityIcon("chevron"));
     const list = element("div", undefined, "activity-options");
     list.append(element("small", label));
-    let selected = options[0][0];
+    let selected = initial;
     for (const [value, name, hint] of options) {
       const row = element("button");
       row.type = "button";
@@ -364,9 +379,11 @@ function trafficChart() {
     modes.append(button);
   }
   controls.append(modes);
-  const period = selector("Date range", "calendar", [
-    ["7", "Last 7 days", "Full week"], ["3", "Last 3 days", "Most recent days"]
+  const ranges = [3, 7, 14, 30].map(length => [
+    String(length), "Last " + length + " days",
+    shortDate.formatRange(activityDates.at(-length), activityDates.at(-1))
   ]);
+  const period = selector("Date range · UTC", "calendar", ranges, "7");
   heading.append(title, controls);
   const summary = element("div", undefined, "traffic-summary");
   const frame = element("div", undefined, "activity-frame");
@@ -382,7 +399,7 @@ function trafficChart() {
   const legend = element("div", undefined, "chart-key");
   const detail = element("p", undefined, "chart-detail");
   detail.setAttribute("aria-live", "polite");
-  let selected = 6;
+  let selected = activityDates.length - 1;
   function shape(tag, attrs) {
     const node = document.createElementNS(svg.namespaceURI, tag);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
@@ -391,7 +408,7 @@ function trafficChart() {
   }
   function update() {
     const data = activityMetrics[metric()];
-    const names = ["Wed","Thu","Fri","Sat","Sun","Mon","Tue"];
+    const names = activityDates.map(date => shortDate.format(date));
     const start = names.length - Number(period());
     const rows = data.values.slice(start);
     const n = rows.length;
@@ -445,7 +462,9 @@ function trafficChart() {
       detail.textContent = names[index]+" · "+data.series.map((label,i) => label+": "+format(data.values[index][i])+" "+data.unit).join(" · ");
     }
     for (let i=start;i<names.length;i++) {
-      const button = element("button", names[i]);
+      const showTick = n <= 7 || (i - start) % Math.ceil(n / 5) === 0;
+      const label = n <= 7 ? weekday.format(activityDates[i]) : names[i];
+      const button = element("button", showTick ? label : "");
       button.type = "button";
       button.setAttribute("aria-label", "Inspect "+names[i]);
       button.addEventListener("click", () => inspect(i));
