@@ -316,15 +316,19 @@ dialog { max-height: 85dvh; overflow-y: auto; }
   .activity-options { left: 0; right: auto; }
 }
 
-:root { --control-edge: #dfe1ea; --control-ink: #41465b; --control-radius: 9px; }
+:root {
+  --control-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 8 4 4 4-4' fill='none' stroke='%2341465b' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --control-edge: #dfe1ea; --control-ink: #41465b; --control-radius: 9px; }
 :is(button.primary, button.secondary, button.text-button, button.row-action, #login-toggle, select, .activity-menu summary) {
   box-sizing: border-box; border: 1px solid var(--control-edge); border-radius: var(--control-radius);
   background-color: white; color: var(--control-ink); min-height: 38px; padding: 7px 10px;
   font-size: 13px; font-weight: 500;
+  padding-right: var(--control-right, 10px);
 }
 select:not([multiple]) {
-  appearance: none; padding-right: 32px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 8 4 4 4-4' fill='none' stroke='%2341465b' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  appearance: none;
+  --control-right: 32px;
+  background-image: var(--control-chevron);
   background-position: right 9px center; background-size: 13px; background-repeat: no-repeat;
 }
 :is(button.primary,button.secondary,button.text-button,button.row-action,#login-toggle,select,.activity-menu summary):hover:not(:disabled) { background-color: #f6f5fb; border-color: #c9c7d7; }
@@ -385,3 +389,26 @@ button.danger { color: #96263a; }
 @media (forced-colors: active) {
   .date-menu .exact-fields input:focus-visible, .date-menu .range-rail input:focus-visible { outline: 1px solid Highlight; outline-offset: 1px; }
 }
+
+/* One control surface for actions, menu options and disclosure triggers. */
+:is(button.primary, button.secondary, button.row-action, button.text-button, #login-toggle, select, .activity-menu summary, .alert-records summary, .activity-options button, .activity-modes button, .alert-breakdown button) {
+  border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius);
+  background-color: #fff;
+  color: var(--control-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+:is(#login-toggle, button, select, summary):hover:not(:disabled) { border-color: #bdc3cc; }
+:is(#login-toggle, button, select, summary):focus-visible { outline: 1px solid #687481; outline-offset: 2px; }
+.activity-options button[aria-pressed=true], .activity-modes button[aria-pressed=true] {
+  background-color: #f0f2f4; border-color: #aab2bd; color: #293340; box-shadow: none;
+}
+.activity-modes, .date-shortcuts { background: transparent; padding: 0; border: 0; gap: 4px; }
+.activity-modes button { height: 38px; width: 36px; }
+.activity-options > button + button, .alert-breakdown button + button { margin-top: 3px; }
+
+.alert-records summary { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; min-height: 38px; list-style: none; }
+.alert-records summary::-webkit-details-marker { display: none; }
+.alert-records summary::after { content: ""; width: 13px; height: 13px; background: var(--control-chevron) center / contain no-repeat; }
+.alert-records[open] summary::after { transform: rotate(180deg); }
