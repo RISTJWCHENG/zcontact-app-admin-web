@@ -355,3 +355,6 @@ button.danger { color: #96263a; }
   .alert-visuals { grid-template-columns: auto minmax(0,1fr); gap: 14px; }
   .alert-breakdown:last-child { grid-column: 1/-1; }
 }
+.top-actions #search { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9px; color: #646b78; background: transparent; }
+.top-actions #search svg { display: block; margin: auto; }
+.top-actions #search:hover { color: #444b57; background: #f1f2f5; }
