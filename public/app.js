@@ -392,6 +392,35 @@ function trafficChart() {
   options.append(element("small", "Date range · UTC"));
   const shortcuts = element("div", undefined, "date-shortcuts");
   const fields = element("form", undefined, "date-form");
+  const readout = element("output", undefined, "range-readout");
+  const rail = element("div", undefined, "range-rail");
+  const track = element("div", undefined, "range-track");
+  rail.append(track);
+  function handle(label) {
+    const input = element("input");
+    input.type = "range";
+    input.min = "0";
+    input.max = String(lastDay);
+    input.step = "1";
+    input.setAttribute("aria-label", label);
+    rail.append(input);
+    return input;
+  }
+  const lower = handle("Start date");
+  const upper = handle("End date");
+  const bounds = element("div", undefined, "range-bounds");
+  bounds.append(element("span", shortDate.format(activityDates[0])), element("span", shortDate.format(activityDates[lastDay])));
+  const exact = element("button", "Enter dates", "exact-toggle");
+  exact.type = "button";
+  const dates = element("div", undefined, "exact-fields");
+  dates.hidden = true;
+  exact.setAttribute("aria-expanded", "false");
+  exact.onclick = () => {
+    dates.hidden = !dates.hidden;
+    exact.setAttribute("aria-expanded", String(!dates.hidden));
+    if (!dates.hidden) from.focus();
+  };
+  fields.append(readout, rail, bounds, dates);
   function dateField(name) {
     const label = element("label", name);
     const input = element("input");
@@ -400,16 +429,44 @@ function trafficChart() {
     input.min = isoDays[0];
     input.max = isoDays[lastDay];
     label.append(input);
-    fields.append(label);
+    dates.append(label);
     return input;
   }
   const from = dateField("From");
   const to = dateField("Through");
-  function syncFields() {
-    from.value = isoDays[start];
-    to.value = isoDays[end];
+  function setDraft(first, last) {
+    lower.value = String(first);
+    upper.value = String(last);
+    lower.style.zIndex = first === lastDay ? "2" : "1";
+    from.value = isoDays[first];
+    to.value = isoDays[last];
     to.min = from.value;
+    from.max = to.value;
+    const label = shortDate.formatRange(activityDates[first], activityDates[last]);
+    readout.textContent = label + " · " + (last-first+1) + (first === last ? " day" : " days");
+    lower.setAttribute("aria-valuetext", isoDays[first]);
+    upper.setAttribute("aria-valuetext", isoDays[last]);
+    track.style.setProperty("--start", first / lastDay * 100 + "%");
+    track.style.setProperty("--end", last / lastDay * 100 + "%");
+    for (const button of shortcuts.children) {
+      button.setAttribute("aria-pressed", String(last === lastDay && Number(button.dataset.days) === last-first+1));
+    }
+    apply.disabled = false;
   }
+  lower.oninput = () => setDraft(Math.min(+lower.value, +upper.value), +upper.value);
+  upper.oninput = () => setDraft(+lower.value, Math.max(+upper.value, +lower.value));
+  rail.addEventListener("pointerdown", event => {
+    if (event.target !== rail && event.target !== track) return;
+    const rect = track.getBoundingClientRect();
+    const day = Math.max(0, Math.min(lastDay, Math.round((event.clientX-rect.left)/rect.width*lastDay)));
+    if (Math.abs(day-lower.value) < Math.abs(day-upper.value) || (lower.value === upper.value && day < +lower.value)) {
+      setDraft(day, +upper.value);
+      lower.focus();
+    } else {
+      setDraft(+lower.value, day);
+      upper.focus();
+    }
+  });
   function applyRange(first, last, name, preset) {
     start = first;
     end = last;
@@ -422,17 +479,31 @@ function trafficChart() {
   }
   for (const length of [3, 7, 14, 30]) {
     const name = "Last " + length + " days";
-    const button = element("button", name);
+    const button = element("button", length + "D");
     button.type = "button";
+    button.dataset.days = String(length);
+    button.setAttribute("aria-label", name);
     button.setAttribute("aria-pressed", String(length === 7));
     button.addEventListener("click", () => applyRange(lastDay-length+1, lastDay, name, button));
     shortcuts.append(button);
   }
-  from.addEventListener("input", () => { to.min = from.value || isoDays[0]; });
-  fields.append(element("small", "Available: " + shortDate.formatRange(activityDates[0], activityDates[lastDay]) + ", 2026 (UTC)"));
-  const apply = element("button", "Apply range", "secondary");
+  function readDates() {
+    const first = isoDays.indexOf(from.value);
+    const last = isoDays.indexOf(to.value);
+    if (first < 0 || last < first) {
+      apply.disabled = true;
+      readout.textContent = "Choose a valid date range.";
+      return;
+    }
+    setDraft(first, last);
+  }
+  from.addEventListener("input", readDates);
+  to.addEventListener("input", readDates);
+  const apply = element("button", "Apply", "secondary");
   apply.type = "submit";
-  fields.append(apply);
+  const actions = element("div", undefined, "range-actions");
+  actions.append(exact, apply);
+  fields.append(actions);
   fields.addEventListener("submit", event => {
     event.preventDefault();
     const first = isoDays.indexOf(from.value);
@@ -440,7 +511,7 @@ function trafficChart() {
     if (first < 0 || last < first || !fields.reportValidity()) return;
     applyRange(first, last, shortDate.formatRange(activityDates[first], activityDates[last]), null);
   });
-  menu.addEventListener("toggle", () => { if (menu.open) syncFields(); });
+  menu.addEventListener("toggle", () => { if (menu.open) { dates.hidden = true; exact.setAttribute("aria-expanded", "false"); setDraft(start, end); } });
   menu.addEventListener("keydown", event => {
     if (event.key === "Escape") { menu.open = false; trigger.focus(); }
   });
