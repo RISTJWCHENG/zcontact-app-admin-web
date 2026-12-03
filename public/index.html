@@ -14,13 +14,18 @@
     <nav id="nav" aria-label="Dashboard navigation"></nav>
     <div class="account">
       <div class="account-info"><strong id="account-name">Demo admin</strong></div>
-      <button id="login-toggle" type="button">Log out</button>
       <small class="hosting-note">Dashboard 100% hosted on the Internet Computer.</small>
     </div>
   </aside>
   <main>
     <header class="topbar"><span id="breadcrumb">Dashboard / Overview</span><div class="top-actions"><button id="search" type="button" aria-label="Search" title="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4.6 4.6"/></svg></button>
-      <button id="avatar" type="button" aria-label="Choose profile picture" title="Choose profile picture"><span class="portrait" aria-hidden="true"></span><img hidden alt=""></button>
+      <details class="profile-menu">
+        <summary id="avatar" aria-label="Account options" title="Account options"><span class="portrait" aria-hidden="true"></span><img hidden alt=""></summary>
+        <div class="profile-options">
+          <button id="change-photo" type="button">Change profile picture</button>
+          <button id="login-toggle" type="button">Log out</button>
+        </div>
+      </details>
       <input id="photo" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     </div></header>
     <div class="content">
