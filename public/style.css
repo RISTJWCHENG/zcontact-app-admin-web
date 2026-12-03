@@ -23,8 +23,8 @@ button { cursor: pointer; }
 nav { display: grid; gap: 16px; }
 .nav-group p { color: #9cacc9; margin: 0 0 4px; padding: 0 10px; text-transform: uppercase; letter-spacing: .1em; font-size: 10px; font-weight: 700; }
 .nav-group a { display: block; padding: 6px 10px; border-radius: 7px; color: #dbe3f4; font-size: 13px; }
-.nav-group a:hover, .nav-group a[aria-current="page"] { text-decoration: none; background: #2c3153; color: #eeeaff; }
-.nav-group a[aria-current="page"] { box-shadow: inset 3px 0 #a89afc; font-weight: 650; }
+.nav-group a:hover { text-decoration: none; background: #232d3b; color: #fff; }
+.nav-group a[aria-current="page"] { background: #313a47; color: #fff; font-weight: 650; }
 .workspace { margin-top: auto; display: flex; align-items: center; gap: 10px; border-top: 1px solid #344057; padding: 14px 8px 0; font-size: 12px; }
 .dot { height: 8px; width: 8px; border-radius: 50%; background: #a89afc; }
 .topbar {
