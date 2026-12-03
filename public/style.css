@@ -545,3 +545,38 @@ html { scrollbar-width: thin; scrollbar-color: #9a9fa9 var(--page-background); }
 .profile-options :is(#login-toggle,button):hover { background: #f0f2f4; }
 
 .profile-options button, select option { font-size: var(--control-font); line-height: var(--control-leading); }
+
+/* Overview monitoring palette. Dialogs keep their standard form surfaces. */
+body.monitor-view { background: #15191f; }
+.monitor-view main {
+  --page-background: #15191f; --line: #39414b; --muted: #b0bac6;
+  --control-edge: #424a56; --control-ink: #e4e9ef; --purple: #b5a6ff;
+  --plot-direct: #a695ff; --plot-community: #6ac7d3; --plot-grid: #36404b;
+  color: #e8edf3;
+}
+.monitor-view .topbar, .monitor-view #breadcrumb { color: #d7dfe9; }
+.monitor-view .content { max-width: 1700px; padding-top: 20px; }
+.monitor-view .metric, .monitor-view .panel {
+  background: #20262e; border-color: var(--line); box-shadow: none; border-radius: 9px; padding: 16px;
+}
+.monitor-view :is(.metrics,.chart-grid,.overview-grid) { gap: 10px; margin-bottom: 10px; }
+.monitor-view .metric strong, .monitor-view .distribution-list a { color: #edf0f7; }
+.monitor-view :is(.donut-center,.activity-heat th:first-child, th) { background: #252c35; color: #edf0f7; }
+.monitor-view .breakdown-track { background: #36404b; }
+.monitor-view .direct-key::before { background: var(--plot-direct); }
+.monitor-view .community-key::before { background: var(--plot-community); }
+.monitor-view .chart-grid .chart-detail { color: #c6baff; }
+.monitor-view #view :is(button:not(.service-metric,.activity-days button,.activity-heat button),select,summary,input),
+.monitor-view #monitor-view { color: #e4e9ef; background-color: #29313c; border-color: var(--control-edge); }
+.monitor-view #view :is(.activity-options, .date-shortcuts, select::picker(select)) { background-color: #242b34; }
+.monitor-view .activity-options { background: #242b34; }
+.monitor-view #view select { color-scheme: dark; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 8 4 4 4-4' fill='none' stroke='%23ced5df' stroke-width='1.65'/%3E%3C/svg%3E"); }
+.monitor-view #view select::picker(select) { background: #242b34; color: #e4e9ef; }
+.monitor-view #view select option:is(:hover,:checked), .monitor-view #view button[aria-pressed=true],
+.monitor-view .distribution-list a:hover, .monitor-view .service-metric:hover { background-color: #353d4c; color: #fff; }
+.monitor-view .activity-days button[aria-pressed=true] { background: #a695ff1a; }
+.monitor-view .top-actions #search { color: #bdc5d0; }
+.monitor-view .top-actions #search:hover { background: #2b333d; }
+.monitor-view .profile-options { --control-ink: #41465b; }
+.monitor-view .alert-charts > section { border-color: var(--line); }
+.monitor-view #view .range-rail input { background: transparent; }
