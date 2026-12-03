@@ -523,3 +523,14 @@ select:not([multiple]) {
 .service-metric { text-align: left; min-width: 0; font: inherit; }
 .service-metric small { color: var(--muted); font-weight: 500; }
 .service-metric:hover { background-color: #fafaff; }
+
+/* Page scrollbar; nested tables and menus keep their own scrolling. */
+html { scrollbar-width: thin; scrollbar-color: #9a9fa9 var(--page-background); }
+@supports selector(::-webkit-scrollbar) {
+  html { scrollbar-width: auto; scrollbar-color: auto; }
+  html::-webkit-scrollbar { width: 6px; height: 6px; }
+  html::-webkit-scrollbar-track { background: var(--page-background); }
+  html::-webkit-scrollbar-thumb { background: #9a9fa9; border-radius: 6px; }
+  html::-webkit-scrollbar-thumb:hover { background: #767d89; }
+  html::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+}
