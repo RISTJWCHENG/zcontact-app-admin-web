@@ -813,11 +813,11 @@ function distributionChart(title, caption, buckets, key) {
   return panel;
 }
 
-function alertPanels() {
+function alertPanel() {
   const panel = element("section", undefined, "panel distribution alert-panel");
   const head = element("div", undefined, "chart-heading");
   const title = element("div");
-  title.append(element("h2", "Alert severity"), element("p", "Simulated infrastructure alerts"));
+  title.append(element("h2", "Alert"), element("p", "Simulated infrastructure alerts"));
   const controls = element("div", undefined, "activity-controls");
   function select(label, options) {
     const input = element("select");
@@ -838,11 +838,14 @@ function alertPanels() {
   const caption = element("summary");
   const list = element("div");
   results.append(caption, list);
-  panel.append(head, stats, graph);
-  const sourcePanel = element("section", undefined, "panel alert-sources");
-  const sourceSummary = element("p");
+  const charts = element("div", undefined, "alert-charts");
+  const severitySection = element("section");
+  severitySection.append(element("h3", "Alert severity"), graph);
+  const sourceSection = element("section");
   const sourceGraph = element("div");
-  sourcePanel.append(element("h2", "Alert sources"), sourceSummary, sourceGraph, results);
+  sourceSection.append(element("h3", "Alert sources"), sourceGraph);
+  charts.append(severitySection, sourceSection);
+  panel.append(head, stats, charts, results);
   let page = 0;
   let severity = "";
   function draw() {
@@ -890,7 +893,6 @@ function alertPanels() {
     }
     graph.replaceChildren(ring, breakdown(["Critical","Warning"], 2));
     const ranked = source.value ? [source.value] : [...sources].sort((a,b) => count(1,b) - count(1,a));
-    sourceSummary.textContent = [format(rows.length) + " matching alerts", source.value || "All sources", handling.value || "All handling states"].join(" · ");
     sourceGraph.replaceChildren(breakdown(ranked, 1));
     const matches = rows.filter(row => !severity || row[2] === severity);
     caption.textContent = (severity || "All") + " alert records (" + matches.length + ")";
@@ -922,7 +924,7 @@ function alertPanels() {
     }
   }
   draw();
-  return [panel, sourcePanel];
+  return panel;
 }
 
 function overview() {
@@ -987,7 +989,7 @@ function overview() {
     incidents.append(item);
   }
   const charts = element("div", undefined, "chart-grid");
-  charts.append(trafficChart(), ...alertPanels(), distributionChart("Canister status", "Fleet health in the demo dataset", [
+  charts.append(trafficChart(), alertPanel(), distributionChart("Canister status", "Fleet health in the demo dataset", [
     { name: "Healthy", count: canisters.length - attention.length, color: "#24a783", field: "Status" },
     { name: "Low cycles", count: canisters.filter(row => row[4] === "Low cycles").length, color: "#edab44", field: "Status" },
     { name: "Degraded", count: canisters.filter(row => row[4] === "Degraded").length, color: "#b47b25", field: "Status" },
