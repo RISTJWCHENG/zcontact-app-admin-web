@@ -1449,7 +1449,6 @@ function render(message = "") {
   changePhoto.hidden = !demoSignedIn;
   nav.hidden = !demoSignedIn;
   document.querySelector("#search").hidden = !demoSignedIn;
-  document.querySelector("#account-name").textContent = demoSignedIn ? "Demo admin" : "Guest";
   if (!demoSignedIn) {
     document.querySelector("#title").textContent = "Signed out";
     document.querySelector("#breadcrumb").textContent = "Dashboard";
