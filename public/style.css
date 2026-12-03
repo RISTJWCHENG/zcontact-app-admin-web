@@ -504,3 +504,8 @@ select:not([multiple]) {
   .alert-charts .alert-visuals { grid-template-columns: minmax(0, 1fr); }
   .alert-charts .donut { justify-self: center; }
 }
+.service-health .chart-heading { margin-bottom: 12px; }
+.service-health .chart-heading p { font-size: 12px; }
+.service-metric { text-align: left; min-width: 0; font: inherit; }
+.service-metric small { color: var(--muted); font-weight: 500; }
+.service-metric:hover { background-color: #fafaff; }
