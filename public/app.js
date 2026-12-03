@@ -303,7 +303,6 @@ const activityIconPaths = {
   metric: "M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4",
   calendar: "M3 5h14v12H3zM6 3v4m8-4v4M3 9h14",
   curve: "M2 14c4 0 3-9 7-9s3 9 9 1",
-  area: "M2 15V12c4 0 4-7 8-7s3 5 8-2v12z",
   bars: "M4 16v-6m6 6V4m6 12V8",
   stack: "M3 16h14M4 13h4V9H4zm0-6h4V5H4zm8 6h4V7h-4zm0-8h4V2h-4z",
   heat: "M3 3h14v14H3zM3 8h14M3 12h14M8 3v14m4-14v14",
@@ -471,7 +470,6 @@ function trafficChart() {
   ]);
   const standardViews = [
     ["curve", "Curve", "Daily trends"],
-    ["area", "Area", "Filled trends"],
     ["bars", "Bars", "Side-by-side comparison"]
   ];
   const chartMenus = {
@@ -729,7 +727,6 @@ function trafficChart() {
           const mid = x-step/2;
           path += " C"+mid+" "+points[i-1][1]+" "+mid+" "+y+" "+x+" "+y;
         }
-        if (chartType === "area") shape("path",{d:path+" V160 H"+points[0][0]+" Z",fill:color,opacity:.18});
         shape("path",{d:path,stroke:color,fill:"none","stroke-width":3,"vector-effect":"non-scaling-stroke"});
       }
     }
@@ -1399,7 +1396,25 @@ const avatar = document.querySelector("#avatar");
 const photo = document.querySelector("#photo");
 let demoSignedIn = sessionStorage.getItem("demo-session") !== "signed-out";
 let photoUrl;
-avatar.addEventListener("click", () => photo.click());
+const profileMenu = avatar.closest("details");
+const changePhoto = document.querySelector("#change-photo");
+function closeProfileMenu() {
+  profileMenu.open = false;
+  avatar.focus();
+}
+changePhoto.onclick = () => {
+  closeProfileMenu();
+  photo.click();
+};
+document.addEventListener("pointerdown", event => {
+  if (profileMenu.open && !profileMenu.contains(event.target)) profileMenu.open = false;
+});
+profileMenu.addEventListener("focusout", event => {
+  if (event.relatedTarget && !profileMenu.contains(event.relatedTarget)) profileMenu.open = false;
+});
+profileMenu.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeProfileMenu();
+});
 photo.addEventListener("change", () => {
   const file = photo.files[0];
   photo.value = "";
@@ -1416,6 +1431,7 @@ photo.addEventListener("change", () => {
   avatar.querySelector("span").hidden = true;
 });
 accountToggle.addEventListener("click", () => {
+  closeProfileMenu();
   demoSignedIn = !demoSignedIn;
   sessionStorage.setItem("demo-session", demoSignedIn ? "signed-in" : "signed-out");
   if (!demoSignedIn && photoUrl) {
@@ -1430,7 +1446,7 @@ accountToggle.addEventListener("click", () => {
 });
 function render(message = "") {
   accountToggle.textContent = demoSignedIn ? "Log out" : "Log in";
-  avatar.disabled = !demoSignedIn;
+  changePhoto.hidden = !demoSignedIn;
   nav.hidden = !demoSignedIn;
   document.querySelector("#search").hidden = !demoSignedIn;
   document.querySelector("#account-name").textContent = demoSignedIn ? "Demo admin" : "Guest";
