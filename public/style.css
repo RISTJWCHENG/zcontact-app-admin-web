@@ -494,4 +494,13 @@ select:not([multiple]) {
   select option:checked, select option:hover, select option:focus-visible { background-color: #eff1f4; }
 }
 
-.alert-sources .alert-breakdown { margin-top: 12px; }
+.alert-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.alert-charts > section { min-width: 0; padding: 16px; border: 1px solid var(--control-edge); border-radius: 12px; }
+.alert-charts h3 { margin: 0 0 12px; font-size: 15px; }
+@container (max-width: 820px) {
+  .alert-charts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+@container (max-width: 380px) {
+  .alert-charts .alert-visuals { grid-template-columns: minmax(0, 1fr); }
+  .alert-charts .donut { justify-self: center; }
+}
