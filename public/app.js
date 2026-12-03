@@ -198,6 +198,18 @@ function recordDetails(key, row) {
     if (key === "incidents") {
       section.append(filteredLink(sourceKey, "View source record", sourceRow[0], state.tables[sourceKey].fields[0]));
     }
+    if (key === "canisters") {
+      const alert = incidentRows.find(item => item[1] === labels.canisters && item[0] === row[0]);
+      if (alert) {
+        const inspect = element("button", "View related alert", "secondary");
+        inspect.type = "button";
+        inspect.addEventListener("click", () => {
+          dialog.addEventListener("close", () => recordDetails("incidents", alert), { once: true });
+          dialog.close();
+        });
+        section.append(element("p", alert[2] + " · " + alert[5]), inspect);
+      }
+    }
     if (sourceKey === "archives") section.append(filteredLink("shards", "View source shard", sourceRow[1], "Shard"));
     section.append(filteredLink("audit", "View related audit activity", sourceKey === "archives" ? sourceRow[1] : sourceRow[0]));
     section.addEventListener("click", event => {
