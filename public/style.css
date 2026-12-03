@@ -341,9 +341,9 @@ dialog { max-height: 85dvh; overflow-y: auto; }
 }
 select:not([multiple]) {
   appearance: none;
-  --control-right: 32px;
+  --control-right: var(--arrow-space);
   background-image: var(--control-chevron);
-  background-position: right 9px center; background-size: 13px; background-repeat: no-repeat;
+  background-position: right 9px center; background-size: var(--arrow-size); background-repeat: no-repeat;
 }
 :is(button.primary,button.secondary,button.text-button,button.row-action,#login-toggle,select,.activity-menu summary):hover:not(:disabled) { background-color: #f6f5fb; border-color: #c9c7d7; }
 :is(button,select,summary):focus-visible { outline: 2px solid #6652c8; outline-offset: 2px; }
@@ -410,8 +410,9 @@ button.danger { color: #96263a; }
   border-radius: var(--control-radius);
   background-color: #fff;
   color: var(--control-ink);
-  font-size: 13px;
+  font-size: var(--control-font);
   font-weight: 500;
+  line-height: var(--control-leading);
 }
 :is(#login-toggle, button, select, summary):hover:not(:disabled) { border-color: #bdc3cc; }
 :is(#login-toggle, button, select, summary):focus-visible { outline: 1px solid #687481; outline-offset: 2px; }
@@ -444,7 +445,11 @@ button.danger { color: #96263a; }
   --control-height: 40px;
   --menu-radius: 12px;
   --menu-shadow: 0 8px 26px #1e214520;
-  --arrow-inset: 10px;
+  --arrow-inset: 11px;
+  --arrow-size: 15px;
+  --arrow-space: calc(var(--arrow-inset) + var(--arrow-size) + 10px);
+  --control-font: 13px;
+  --control-leading: 20px;
 }
 @media (pointer: coarse), (max-width: 700px) {
   :root { --control-height: 44px; }
@@ -459,21 +464,21 @@ button.danger { color: #96263a; }
   min-height: var(--control-height);
 }
 select:not([multiple]) {
-  --control-right: 36px;
+  --control-right: var(--arrow-space);
   background-position: right var(--arrow-inset) center;
 }
 .activity-menu > summary, .alert-records > summary {
-  --control-right: 36px;
+  --control-right: var(--arrow-space);
   position: relative;
-  padding-inline-end: 36px;
+  padding-inline-end: var(--arrow-space);
 }
 .activity-menu > summary svg:last-child, .alert-records > summary::after {
   position: absolute;
   inset-inline-end: var(--arrow-inset);
   top: 50%;
   translate: 0 -50%;
-  width: 13px;
-  height: 13px;
+  width: var(--arrow-size);
+  height: var(--arrow-size);
 }
 .activity-options {
   border-radius: var(--menu-radius);
@@ -485,6 +490,7 @@ select:not([multiple]) {
   select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) {
     appearance: base-select;
   }
+  select:not([multiple]):not([size]) { align-items: center; }
   select::picker-icon { display: none; }
   select::picker(select) {
     margin-block: 4px;
@@ -540,3 +546,5 @@ html { scrollbar-width: thin; scrollbar-color: #9a9fa9 var(--page-background); }
 .profile-options { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); width: max-content; min-width: 168px; padding: 5px; background: white; border: 1px solid var(--control-edge); border-radius: var(--menu-radius); box-shadow: var(--menu-shadow); }
 .profile-options :is(#login-toggle,button) { width: 100%; text-align: start; padding: 7px 10px; background: white; color: var(--control-ink); border: 0; border-radius: var(--control-radius); }
 .profile-options :is(#login-toggle,button):hover { background: #f0f2f4; }
+
+.profile-options button, select option { font-size: var(--control-font); line-height: var(--control-leading); }
