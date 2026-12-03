@@ -26,7 +26,23 @@ nav { display: grid; gap: 16px; }
 .nav-group a[aria-current="page"] { box-shadow: inset 3px 0 #a89afc; font-weight: 650; }
 .workspace { margin-top: auto; display: flex; align-items: center; gap: 10px; border-top: 1px solid #344057; padding: 14px 8px 0; font-size: 12px; }
 .dot { height: 8px; width: 8px; border-radius: 50%; background: #a89afc; }
-.topbar { background: #fff; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px clamp(16px, 4vw, 52px); font-size: 13px; color: var(--muted); }
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 10px clamp(12px, 4vw, 52px);
+  background: #fff;
+  color: #485568;
+}
+#breadcrumb { grid-column: 1; grid-row: 1; min-width: 0; font-size: clamp(15px, 1.15vw, 18px); font-weight: 550; line-height: 1.3; overflow-wrap: anywhere; }
+.topbar .top-actions { display: contents; }
+.topbar #search { grid-column: 2; grid-row: 1; justify-self: center; }
+.topbar #avatar { grid-column: 3; grid-row: 1; justify-self: end; }
+html { scroll-padding-top: 76px; }
 .preview, .badge { display: inline-block; border-radius: 20px; padding: 4px 9px; font-size: 11px; font-weight: 650; white-space: nowrap; }
 .preview { color: #4636a8; background: #eeebff; }
 .content { max-width: 1540px; margin: auto; padding: 34px clamp(16px, 4vw, 52px); }
@@ -156,7 +172,6 @@ button:disabled { opacity: .5; cursor: default; }
 
 /* Keep the directory tools aligned with the data they affect. */
 .page-head + .notice:empty { min-height: 0; margin: 0 0 20px; }
-.topbar { padding-block: 10px; }
 .top-actions { gap: 12px; }
 .top-actions #reset { font-size: 12px; color: var(--muted); min-height: 36px; }
 .directory-panel .toolbar { justify-content: flex-start; }
@@ -177,7 +192,6 @@ button:disabled { opacity: .5; cursor: default; }
   .sidebar { height: 100dvh; min-height: 0; overflow-y: auto; }
 }
 @media (max-width: 700px) {
-  .topbar { flex-wrap: wrap; }
   .directory-panel { padding: 14px; }
   .directory-panel .filters input[type="search"] { flex-basis: 100%; width: 100%; }
   .directory-panel .filters select { min-width: 0; flex: 1; }
