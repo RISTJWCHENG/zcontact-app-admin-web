@@ -170,6 +170,16 @@ function manageIncident(body, row) {
   };
 }
 
+function relatedRecordButton(label, key, row) {
+  const button = element("button", label, "secondary");
+  button.type = "button";
+  button.onclick = () => {
+    dialog.addEventListener("close", () => recordDetails(key, row), { once: true });
+    dialog.close();
+  };
+  return button;
+}
+
 function recordDetails(key, row) {
   const { fields } = state.tables[key];
   const body = element("div");
@@ -196,18 +206,12 @@ function recordDetails(key, row) {
     const { key: sourceKey, row: sourceRow, detail: incident } = source;
     section.append(element("h3", "Incident details"), element("p", incident.impact), element("p", incident.next));
     if (key === "incidents") {
-      section.append(filteredLink(sourceKey, "View source record", sourceRow[0], state.tables[sourceKey].fields[0]));
+      section.append(relatedRecordButton("View source record", sourceKey, sourceRow));
     }
     if (key === "canisters") {
       const alert = incidentRows.find(item => item[1] === labels.canisters && item[0] === row[0]);
       if (alert) {
-        const inspect = element("button", "View related alert", "secondary");
-        inspect.type = "button";
-        inspect.addEventListener("click", () => {
-          dialog.addEventListener("close", () => recordDetails("incidents", alert), { once: true });
-          dialog.close();
-        });
-        section.append(element("p", alert[2] + " · " + alert[5]), inspect);
+        section.append(element("p", alert[2] + " · " + alert[5]), relatedRecordButton("View related alert", "incidents", alert));
       }
     }
     if (sourceKey === "archives") section.append(filteredLink("shards", "View source shard", sourceRow[1], "Shard"));
@@ -950,11 +954,16 @@ function overview() {
   resources.append(element("h2", "Canister health"));
   const canisters = state.tables.canisters.rows;
   const attention = canisters.filter(row => row[4] !== "Healthy");
-  const summary = [...attention, ...canisters.filter(row => row[4] === "Healthy")].slice(0, 5);
+  const priority = { Offline: 0, Degraded: 1, "Low cycles": 2, Healthy: 4 };
+  const summary = [...canisters].sort((a,b) => (priority[a[4]] ?? 3) - (priority[b[4]] ?? 3)).slice(0, 5);
   resources.append(element("p", format(attention.length) + " of " + format(canisters.length) + " need attention"));
-  for (const [name, , storage, , status] of summary) {
+  for (const resource of summary) {
+    const [name, , storage, , status] = resource;
     const row = element("div", undefined, "resource");
-    row.append(element("span", name), element("small", storage), badge(status));
+    const inspect = element("button", name, "text-button");
+    inspect.type = "button";
+    inspect.onclick = () => recordDetails("canisters", resource);
+    row.append(inspect, element("small", storage), badge(status));
     resources.append(row);
   }
   utilization.append(link("shards", "View all shards →"));
