@@ -927,6 +927,65 @@ function alertPanel() {
   return panel;
 }
 
+function serviceHealth(shards) {
+  const panel = element("section", undefined, "service-health");
+  const heading = element("div", undefined, "chart-heading");
+  const title = element("div");
+  title.append(element("h2", "Service health"), element("p", "Simulation · Dec 1, 2026 · 11:00–11:05 UTC"));
+  const scenario = element("select");
+  scenario.setAttribute("aria-label", "Service health simulation");
+  scenario.add(new Option("Normal traffic", "normal"));
+  scenario.add(new Option("Single-shard backlog", "backlog"));
+  heading.append(title, scenario);
+  const grid = element("div", undefined, "metrics");
+  panel.append(heading, grid);
+  // Both snapshots cover the same completed five-minute ingress cohort.
+  const snapshots = {
+    normal: { accepted: 300000, late: 30, latency: [82, 195, 350], rate: 1040, peak: 1290, drain: 1050, age: 1, queued: 210, shardQueue: 35 },
+    backlog: { accepted: 420000, late: 6300, latency: [90, 920, 6800], rate: 1620, peak: 2100, drain: 1310, age: 42, queued: 11300, shardQueue: 10170 }
+  };
+  function draw() {
+    const sample = snapshots[scenario.value];
+    const success = ((sample.accepted - sample.late) / sample.accepted * 100).toFixed(2) + "%";
+    const metrics = [
+      ["Delivery success", success, format(sample.late) + " missed the 2 s target", "Accepted messages written to the recipient inbox within two seconds. Device connectivity is outside this measure.",
+        [["Accepted messages", format(sample.accepted)], ["Within target", format(sample.accepted - sample.late)], ["Missed target", format(sample.late)]]],
+      ["Delivery latency", sample.latency[1] + " ms", "P95 · inbox write latency", "Time from acceptance to recipient inbox write for completed writes in this window.",
+        ["P50","P95","P99"].map((label,i) => [label, format(sample.latency[i])+" ms"])],
+      ["Message throughput", format(sample.rate) + " /s", "5 min peak · " + format(sample.peak) + " /s", "Ingress and processing rates in the final second of this snapshot.",
+        [["Accepted /s", format(sample.rate)], ["Processed /s", format(sample.drain)], ["Peak accepted /s", format(sample.peak)]]],
+      ["Oldest queued message", sample.age + " s", format(sample.queued) + " awaiting inbox write", "Age of the oldest accepted message still waiting for its recipient inbox write at the end of the window.",
+        [["Queued messages", format(sample.queued)], ["Oldest queued", sample.age+" s"]]]
+    ];
+    grid.replaceChildren();
+    for (const [label,value,context,description,facts] of metrics) {
+      const card = element("button", undefined, "metric service-metric");
+      card.type = "button";
+      card.append(element("span",label),element("strong",value),element("small",context));
+      card.onclick = () => {
+        const body = element("div");
+        body.append(element("p",scenario.selectedOptions[0].label + " · Simulated snapshot"), element("p",description));
+        const values = element("dl");
+        for (const [key,reading] of facts) values.append(element("dt",key),element("dd",reading));
+        body.append(values);
+        if (shards.length) {
+          const shard = shards[0];
+          const resource = element("section",undefined,"related");
+          resource.append(element("h3","Largest simulated shard queue"),
+            element("p",format(sample.shardQueue)+" of "+format(sample.queued)+" queued messages"),
+            relatedRecordButton("Inspect "+shard[0],"shards",shard));
+          body.append(resource);
+        }
+        openDialog(label,body);
+      };
+      grid.append(card);
+    }
+  }
+  scenario.onchange = draw;
+  draw();
+  return panel;
+}
+
 function overview() {
   const grid = element("div", undefined, "metrics");
   for (const [label, value, key] of [
@@ -995,7 +1054,7 @@ function overview() {
     { name: "Degraded", count: canisters.filter(row => row[4] === "Degraded").length, color: "#b47b25", field: "Status" },
     { name: "Offline", count: canisters.filter(row => row[4] === "Offline").length, color: "#cb4562", field: "Status" }
   ], "canisters"));
-  view.append(grid, charts, panels, incidents, recent);
+  view.append(serviceHealth(busiest), grid, charts, panels, incidents, recent);
 }
 
 function addLabel(form, title, input) {
