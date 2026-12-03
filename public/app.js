@@ -694,7 +694,7 @@ function trafficChart() {
     for (let i=0; i<=4; i++) {
       const tick = ceiling*(4-i)/4;
       axis.append(element("span", share ? tick+"%" : tick >= 1000 ? tick/1000+"k" : String(tick)));
-      shape("line", {x1:0,x2:700,y1:i*40,y2:i*40,stroke:"#e3e5ef"});
+      shape("line", {x1:0,x2:700,y1:i*40,y2:i*40,stroke:"var(--plot-grid, #e3e5ef)"});
     }
     const step = 700/n;
     if (chartType === "range") {
@@ -703,18 +703,18 @@ function trafficChart() {
         const low = 160-p50/ceiling*160;
         const high = 160-p95/ceiling*160;
         shape("line",{x1:x,x2:x,y1:low,y2:high,stroke:"#a398dc","stroke-width":3});
-        shape("circle",{cx:x,cy:low,r:4,fill:"#5847bd"});
-        shape("circle",{cx:x,cy:high,r:4,fill:"#9383e4"});
+        shape("circle",{cx:x,cy:low,r:4,fill:"var(--plot-direct, #5847bd)"});
+        shape("circle",{cx:x,cy:high,r:4,fill:"var(--plot-community, #9383e4)"});
       });
     } else if (stacked) {
       rows.forEach(([direct,community],i) => {
         const scale = 160/(share ? (direct+community || 1) : ceiling);
         const mid = 160-direct*scale;
         const x = (i+.25)*step;
-        shape("rect",{x,y:mid,width:step*.5,height:direct*scale,fill:"#5847bd"});
-        shape("rect",{x,y:mid-community*scale,width:step*.5,height:community*scale,fill:"#9383e4"});
+        shape("rect",{x,y:mid,width:step*.5,height:direct*scale,fill:"var(--plot-direct, #5847bd)"});
+        shape("rect",{x,y:mid-community*scale,width:step*.5,height:community*scale,fill:"var(--plot-community, #9383e4)"});
       });
-    } else for (const [series,color] of ["#5847bd","#9383e4"].entries()) {
+    } else for (const [series,color] of ["var(--plot-direct, #5847bd)","var(--plot-community, #9383e4)"].entries()) {
       const points = rows.map((row,i) => [(i+0.5)*step,160-row[series]/data.ceiling*160]);
       if (n === 1 && chartType !== "bars") {
         shape("circle", {cx: points[0][0], cy: points[0][1], r: 4, fill: color});
@@ -1444,12 +1444,28 @@ accountToggle.addEventListener("click", () => {
   }
   render();
 });
+const monitorToggle = element("button", "Monitor view", "secondary");
+monitorToggle.type = "button";
+monitorToggle.id = "monitor-view";
+document.querySelector(".page-head").append(monitorToggle);
+let monitorPreferred = localStorage.getItem("monitor-view") === "on";
+function displayMonitor(active) {
+  document.body.classList.toggle("monitor-view", active);
+  monitorToggle.setAttribute("aria-pressed", String(active));
+}
+monitorToggle.onclick = () => {
+  monitorPreferred = !monitorPreferred;
+  localStorage.setItem("monitor-view", monitorPreferred ? "on" : "off");
+  displayMonitor(monitorPreferred);
+};
 function render(message = "") {
   accountToggle.textContent = demoSignedIn ? "Log out" : "Log in";
   changePhoto.hidden = !demoSignedIn;
   nav.hidden = !demoSignedIn;
   document.querySelector("#search").hidden = !demoSignedIn;
   if (!demoSignedIn) {
+    monitorToggle.hidden = true;
+    displayMonitor(false);
     document.querySelector("#title").textContent = "Signed out";
     document.querySelector("#breadcrumb").textContent = "Dashboard";
     document.querySelector("#subtitle").textContent = "Log in to reopen the demo workspace.";
@@ -1459,6 +1475,8 @@ function render(message = "") {
   }
   const [route, query] = location.hash.slice(1).split("?", 2);
   const key = Object.hasOwn(labels, route) ? route : "overview";
+  monitorToggle.hidden = key !== "overview";
+  displayMonitor(key === "overview" && monitorPreferred);
   document.querySelector("#breadcrumb").textContent = "Dashboard / " + labels[key];
   document.querySelector("#title").textContent = labels[key];
   document.querySelector("#subtitle").textContent = {
