@@ -1433,7 +1433,6 @@ function render(message = "") {
   avatar.disabled = !demoSignedIn;
   nav.hidden = !demoSignedIn;
   document.querySelector("#search").hidden = !demoSignedIn;
-  document.querySelector("#reset").hidden = !demoSignedIn;
   document.querySelector("#account-name").textContent = demoSignedIn ? "Demo admin" : "Guest";
   if (!demoSignedIn) {
     document.querySelector("#title").textContent = "Signed out";
@@ -1462,15 +1461,6 @@ function render(message = "") {
   else directory(key, new URLSearchParams(query));
 }
 
-document.querySelector("#reset").addEventListener("click", () => {
-  openDialog("Reset demo?", element("p", "This clears changes made during this preview session."), () => {
-    state.tables = structuredClone(datasets);
-    seedIncidentHandling();
-    refreshIncidents();
-    state.settings = structuredClone(presets);
-    render("Demo reset.");
-  });
-});
 document.querySelector("#search").addEventListener("click", globalSearch);
 window.addEventListener("hashchange", () => render());
 render();
